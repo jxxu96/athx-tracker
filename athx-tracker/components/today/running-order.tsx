@@ -1,6 +1,6 @@
 "use client";
 
-import { daysBetween, formatDay } from "@/lib/client";
+import { dayToDate, daysBetween, formatDay } from "@/lib/client";
 import { ATHLETES, formatWeight, type WeightUnit } from "@/lib/domain";
 import { RACE_ATHLETES } from "@/lib/race";
 import {
@@ -16,9 +16,11 @@ import {
   staleCount,
   weekLabel,
   weekSpoken,
+  weekStrip,
   type Recency,
   type Seen,
   type SeenTable,
+  type StripDay,
   type WeekCount,
   type WeekTable,
 } from "@/lib/running-order";
@@ -68,39 +70,62 @@ function Since({ seen, today }: { seen: Seen; today: string }) {
   );
 }
 
-/** One dot for each time a week asks for, filled for each day it was done. */
-function Pips({ days, color }: { days: number; color: string }) {
+const LETTER = new Intl.DateTimeFormat("en-GB", { weekday: "narrow", timeZone: "UTC" });
+
+/** A day on the strip: filled in your colour when done, a ring when not, faint when not known. */
+function Mark({ state, color }: { state: StripDay["state"]; color: string }) {
+  if (state === "done") return <span className="size-1.5 rounded-full sm:size-2" style={{ background: color }} />;
+  if (state === "unknown") return <span className="size-1.5 rounded-full bg-muted-foreground/30 sm:size-2" />;
+  return <span className="size-1.5 rounded-full border border-muted-foreground/60 sm:size-2" />;
+}
+
+/**
+ * The last WEEK_DAYS, oldest first and today last, a mark over each day's
+ * initial, so when it was done shows as well as how often. Today's initial is
+ * the dark one.
+ */
+function Strip({ count, color, today }: { count: WeekCount; color: string; today: string }) {
   return (
-    <span aria-hidden="true" className="flex shrink-0 gap-0.5">
-      {Array.from({ length: TIMES_A_WEEK }, (_, index) =>
-        index < days ? (
-          <span key={index} className="size-2 rounded-full" style={{ background: color }} />
-        ) : (
-          <span key={index} className="size-2 rounded-full border border-muted-foreground" />
-        ),
-      )}
+    <span aria-hidden="true" className="grid shrink-0 grid-cols-[repeat(7,0.375rem)] gap-x-0.5 sm:grid-cols-[repeat(7,0.5rem)] sm:gap-x-1">
+      {weekStrip(count, today).map(({ day, state }) => (
+        <span key={day} data-state={state} className="flex flex-col items-center gap-0.5">
+          <Mark state={state} color={color} />
+          <span
+            className={
+              day === today
+                ? "text-[8px] leading-none font-bold text-foreground sm:text-[9px]"
+                : "text-[8px] leading-none font-medium text-muted-foreground sm:text-[9px]"
+            }
+          >
+            {LETTER.format(dayToDate(day))}
+          </span>
+        </span>
+      ))}
     </span>
   );
 }
 
 /**
- * How many of the last WEEK_DAYS one of you did it on, against twice: a dot
- * for each, in your colour, and the count beside them, which also carries a
- * third time and more.
+ * Which of the last WEEK_DAYS one of you did it on, as a strip in your
+ * colour, and the count beside it against twice. Hover names the days, and
+ * they are always read out.
  */
-function Week({ count, color }: { count: WeekCount; color: string }) {
-  const met = count.days >= TIMES_A_WEEK;
+function Week({ count, color, today }: { count: WeekCount; color: string; today: string }) {
+  const met = count.on.length >= TIMES_A_WEEK;
+  const spoken = weekSpoken(count, today);
   return (
     <span
-      data-week={count.days}
+      data-week={count.on.length}
       data-twice={met ? "met" : "short"}
-      className="mt-1 flex items-center gap-1 px-1.5 text-[11px] leading-4 tabular-nums"
+      data-days={count.on.join(" ")}
+      title={spoken}
+      className="mt-1.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] leading-4 tabular-nums"
     >
-      <Pips days={count.days} color={color} />
+      <Strip count={count} color={color} today={today} />
       <span aria-hidden="true" className={met ? "font-medium" : "text-muted-foreground"}>
         {weekLabel(count)}
       </span>
-      <span className="sr-only">{weekSpoken(count)}</span>
+      <span className="sr-only">{spoken}</span>
     </span>
   );
 }
@@ -140,8 +165,8 @@ export function RunningOrder({
         <colgroup>
           <col className="w-5" />
           <col />
-          <col className="w-[4.75rem] sm:w-40" />
-          <col className="w-[4.75rem] sm:w-40" />
+          <col className="w-20 sm:w-40" />
+          <col className="w-20 sm:w-40" />
         </colgroup>
         <thead>
           <tr>
@@ -193,7 +218,7 @@ export function RunningOrder({
                   <td key={athlete} className="py-2 pl-1.5 align-top">
                     <Since seen={seen[athlete][step.movement]} today={today} />
                     {TWICE_WEEKLY.includes(step.movement) ? (
-                      <Week count={week[athlete][step.movement]} color={ATHLETES[athlete].color} />
+                      <Week count={week[athlete][step.movement]} color={ATHLETES[athlete].color} today={today} />
                     ) : null}
                     {step.kg ? (
                       <span className="mt-0.5 block px-1.5 text-[11px] leading-4 whitespace-nowrap tabular-nums text-muted-foreground">
@@ -226,15 +251,16 @@ export function RunningOrder({
         <Pill band="stale">&gt;{DUE_DAYS}d or never</Pill>
       </p>
       <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-        <span className="mr-0.5">Days in the last {WEEK_DAYS}, lifts, run and rows</span>
+        <span className="mr-0.5">Last {WEEK_DAYS} days to today, lifts, run and rows</span>
         <span className="inline-flex items-center gap-1">
-          <Pips days={TIMES_A_WEEK} color="var(--muted-foreground)" />
-          twice
+          <Mark state="done" color="var(--muted-foreground)" />
+          done
         </span>
         <span className="inline-flex items-center gap-1">
-          <Pips days={1} color="var(--muted-foreground)" />
-          once
+          <Mark state="missed" color="var(--muted-foreground)" />
+          not
         </span>
+        <span>· aim {TIMES_A_WEEK}×</span>
       </p>
     </>
   );

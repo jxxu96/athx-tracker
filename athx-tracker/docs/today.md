@@ -11,8 +11,10 @@
   what each one asks of each of you, such as your load at a station, a pill
   says when each of you last did it: green within 5 days, yellow within 14,
   red past that or never. Under the pill on the three lifts, the run and the
-  two rows, two dots in your colour fill for each day of the last 7 you did it,
-  so twice a week shows as both filled, with the count beside them. See [The
+  two rows, the last 7 days as a strip, today last: a dot over each day's
+  initial, filled in your colour on the days you did it, so when shows as well
+  as how often, with the count beside it against twice a week. Hover names the
+  days, and a screen reader reads them out. See [The
   running order](race.md#the-running-order). Then the days each of you trained this week and over the last 7 days against the
   weekly target of training days (two sessions on one day count once), and
   under them the last 7 days as a strip, a dot for each session in

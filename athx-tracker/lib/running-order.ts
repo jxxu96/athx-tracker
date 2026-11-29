@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from "./client.ts";
+import { addDays, dayToDate, daysBetween } from "./client.ts";
 import { METCON, liftEffort, type RecordItem, type Workout } from "./domain.ts";
 import {
   ENDURANCE,
@@ -228,11 +228,12 @@ export function weekDays(records: readonly RecordItem[], today: string): WeekDay
 }
 
 /**
- * How many of the last WEEK_DAYS a workout was done on. atLeast marks a count
- * that can only be higher: part of the week is older than the phone holds and
- * the server's answer is missing.
+ * The days in the last WEEK_DAYS a workout was done on, oldest first.
+ * unknownThrough marks a count that can only be higher: the days up to and
+ * including it are older than the phone holds and the server's answer is
+ * missing, so whether they were trained is not known.
  */
-export type WeekCount = { days: number; atLeast?: true };
+export type WeekCount = { on: string[]; unknownThrough?: string };
 export type WeekTable = Record<RaceAthlete, Record<Movement, WeekCount>>;
 
 /**
@@ -253,11 +254,11 @@ export function weekTable(
     for (const movement of MOVEMENTS) {
       const here = within(phone[athlete][movement]);
       let count: WeekCount;
-      if (heldFrom === null || heldFrom < from) count = { days: here.length };
-      else if (!journal) count = { days: here.length, atLeast: true };
+      if (heldFrom === null || heldFrom < from) count = { on: here };
+      else if (!journal) count = { on: here, unknownThrough: heldFrom };
       else {
         const there = within(journal[athlete][movement]).filter((day) => day <= heldFrom);
-        count = { days: new Set([...here, ...there]).size };
+        count = { on: [...new Set([...here, ...there])].sort() };
       }
       table[athlete][movement] = count;
     }
@@ -266,12 +267,45 @@ export function weekTable(
 }
 
 /** "2×", or "1×+" when that is only how many at least. */
-export const weekLabel = (count: WeekCount) => `${count.days}×${count.atLeast ? "+" : ""}`;
+export const weekLabel = (count: WeekCount) => `${count.on.length}×${count.unknownThrough ? "+" : ""}`;
 
-/** The same, read aloud: "Done on 2 of the last 7 days". */
-export function weekSpoken(count: WeekCount) {
-  if (count.days === 0 && !count.atLeast) return `Not done in the last ${WEEK_DAYS} days`;
-  return `Done on ${count.atLeast ? "at least " : ""}${count.days} of the last ${WEEK_DAYS} days`;
+/** The last WEEK_DAYS, oldest first and today last, each marked done, not done, or not known. */
+export type StripDay = { day: string; state: "done" | "missed" | "unknown" };
+
+export function weekStrip(count: WeekCount, today: string): StripDay[] {
+  const from = weekFrom(today);
+  return Array.from({ length: WEEK_DAYS }, (_, index) => {
+    const day = addDays(from, index);
+    const state = count.on.includes(day)
+      ? "done"
+      : count.unknownThrough !== undefined && day <= count.unknownThrough
+        ? "unknown"
+        : "missed";
+    return { day, state };
+  });
+}
+
+const weekdayName = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" });
+
+/**
+ * A day of the last WEEK_DAYS by name: "today", "yesterday", or its weekday,
+ * which no other day in the week shares.
+ */
+export function weekDayName(day: string, today: string) {
+  const ago = daysBetween(day, today);
+  return ago === 0 ? "today" : ago === 1 ? "yesterday" : weekdayName.format(dayToDate(day));
+}
+
+/** "Saturday, Wednesday and today": the days in the order they came. */
+const listed = (names: string[]) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
+/** The same, read aloud: "Done on 2 of the last 7 days: Wednesday and today". */
+export function weekSpoken(count: WeekCount, today: string) {
+  const days = count.on.length;
+  if (days === 0 && !count.unknownThrough) return `Not done in the last ${WEEK_DAYS} days`;
+  const which = days ? `: ${listed(count.on.map((day) => weekDayName(day, today)))}` : "";
+  return `Done on ${count.unknownThrough ? "at least " : ""}${days} of the last ${WEEK_DAYS} days${which}`;
 }
 
 export type RunningStep = {

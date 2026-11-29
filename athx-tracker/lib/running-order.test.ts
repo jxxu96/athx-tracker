@@ -17,6 +17,7 @@ import {
   weekDays,
   weekLabel,
   weekSpoken,
+  weekStrip,
   weekTable,
   type LastDone,
   type WeekDays,
@@ -216,27 +217,43 @@ const days = (over: Partial<WeekDays>): WeekDays => ({ hippos: {}, gators: {}, .
 test("the phone counts the week alone when it holds all of it, and with the server's days when it does not", () => {
   const phone = days({ gators: { squat: ["2026-11-07", "2026-11-10"], run: ["2026-11-09"] } });
   const whole = weekTable(phone, undefined, null, TODAY);
-  assert.deepEqual(whole.gators.squat, { days: 2 });
-  assert.deepEqual(whole.hippos.squat, { days: 0 });
+  assert.deepEqual(whole.gators.squat, { on: ["2026-11-07", "2026-11-10"] });
+  assert.deepEqual(whole.hippos.squat, { on: [] });
   // A slice reaching back past the week holds it whole too.
-  assert.deepEqual(weekTable(phone, undefined, "2026-11-01", TODAY).gators.run, { days: 1 });
+  assert.deepEqual(weekTable(phone, undefined, "2026-11-01", TODAY).gators.run, { on: ["2026-11-09"] });
 
   const journal = days({
     gators: { squat: ["2026-11-06", "2026-11-07"], run: ["2026-11-08", "2026-11-09"], deadlift: ["2026-11-10"] },
   });
   const slice = weekTable(phone, journal, "2026-11-08", TODAY);
-  assert.deepEqual(slice.gators.squat, { days: 3 });
-  assert.deepEqual(slice.gators.run, { days: 2 });
+  assert.deepEqual(slice.gators.squat, { on: ["2026-11-06", "2026-11-07", "2026-11-10"] });
+  assert.deepEqual(slice.gators.run, { on: ["2026-11-08", "2026-11-09"] });
   // The server still has a deadlift the phone deleted and has not sent yet.
-  assert.deepEqual(slice.gators.deadlift, { days: 0 });
+  assert.deepEqual(slice.gators.deadlift, { on: [] });
 
   const unknown = weekTable(phone, undefined, "2026-11-08", TODAY);
-  assert.deepEqual(unknown.gators.squat, { days: 2, atLeast: true });
+  assert.deepEqual(unknown.gators.squat, { on: ["2026-11-07", "2026-11-10"], unknownThrough: "2026-11-08" });
   assert.equal(weekLabel(unknown.gators.squat), "2×+");
-  assert.equal(weekSpoken(unknown.gators.squat), "Done on at least 2 of the last 7 days");
+  assert.equal(weekSpoken(unknown.gators.squat, TODAY), "Done on at least 2 of the last 7 days: Saturday and yesterday");
   assert.equal(weekLabel(whole.gators.run), "1×");
-  assert.equal(weekSpoken(whole.gators.run), "Done on 1 of the last 7 days");
-  assert.equal(weekSpoken(whole.hippos.run), "Not done in the last 7 days");
+  assert.equal(weekSpoken(whole.gators.run, TODAY), "Done on 1 of the last 7 days: Monday");
+  assert.equal(weekSpoken(whole.hippos.run, TODAY), "Not done in the last 7 days");
+  assert.equal(
+    weekSpoken({ on: ["2026-11-05", "2026-11-08", TODAY] }, TODAY),
+    "Done on 3 of the last 7 days: Thursday, Sunday and today",
+  );
+});
+
+test("the strip is the last 7 days, today last, each done, not done, or not known", () => {
+  const strip = weekStrip({ on: ["2026-11-06", TODAY], unknownThrough: "2026-11-07" }, TODAY);
+  assert.deepEqual(
+    strip.map(({ day, state }) => `${day.slice(8)} ${state}`),
+    ["05 unknown", "06 done", "07 unknown", "08 missed", "09 missed", "10 missed", "11 done"],
+  );
+  assert.deepEqual(
+    weekStrip({ on: [] }, TODAY).map(({ state }) => state),
+    Array(7).fill("missed"),
+  );
 });
 
 test("the whole-journal summary carries the week, for a phone holding only the recent slice", () => {
