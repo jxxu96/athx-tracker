@@ -44,10 +44,32 @@ test("zero and missing weights stay distinct, and repeated exercises keep their 
 test("sets that differ come back one by one, with what was not said left empty", () => {
   const ramp = { ...base, lifts: [{ name: "Back squat", gators: emptyLift, hippos: {
     kg: null, sets: null, reps: null,
-    detail: [{ kg: 0, reps: 5 }, { kg: 80, reps: 3 }, { kg: 100, reps: 1 }, { kg: null, reps: 1 }, { kg: 100, reps: null }],
+    detail: [{ kg: 0, reps: 5 }, { kg: 80, reps: 3 }, { kg: 100, reps: 1 }, { kg: null, reps: 1 }, { kg: 100, reps: null }]
+      .map(set => ({ ...set, failed: false })),
   } }] };
   assert.deepEqual(workoutDraftSchema.parse(ramp), ramp);
   assert.deepEqual(cleanWorkout(ramp), ramp);
+});
+
+test("a failed set keeps every rep tried and says it failed", () => {
+  // Tried 3 and failed the last: 3 reps, failed, not 2.
+  const missed = { ...base, lifts: [{ name: "Deadlift", gators: emptyLift, hippos: {
+    kg: null, sets: null, reps: null,
+    detail: [{ kg: 140, reps: 3, failed: false }, { kg: 140, reps: 3, failed: true }],
+  } }] };
+  assert.deepEqual(workoutDraftSchema.parse(missed), missed);
+  assert.deepEqual(cleanWorkout(missed), missed);
+  const unsaid = { ...missed, lifts: [{ ...missed.lifts[0], hippos: { ...missed.lifts[0].hippos,
+    detail: [{ kg: 140, reps: 3 }] } }] };
+  // An estimator from before failed sets omits it; the CLI is held to the whole schema.
+  assert.equal(workoutDraftSchema.safeParse(unsaid).success, true);
+  assert.equal(cleanWorkout(unsaid), null);
+  for (const failed of [1, "true", null]) {
+    const odd = { ...missed, lifts: [{ ...missed.lifts[0], hippos: { ...missed.lifts[0].hippos,
+      detail: [{ kg: 140, reps: 3, failed }] } }] };
+    assert.equal(workoutDraftSchema.safeParse(odd).success, false, String(failed));
+    assert.equal(cleanWorkout(odd), null, String(failed));
+  }
 });
 
 test("the app still reads a draft from an estimator that predates set detail", () => {

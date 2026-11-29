@@ -34,7 +34,7 @@ function settled(draft: WorkoutDraft) {
 }
 
 test("a renamed lift keeps every set", () => {
-  const hippos = { kg: null, sets: null, reps: null, detail: [{ kg: 60, reps: 5 }, { kg: 80, reps: 3 }] };
+  const hippos = { kg: null, sets: null, reps: null, detail: [{ kg: 60, reps: 5, failed: false }, { kg: 80, reps: 3, failed: true }] };
   const next = settled({ ...base(), lifts: [{ name: "deadlifts", hippos, gators: emptyLift }] });
   assert.deepEqual(next.lifts, [{ name: "Deadlift", hippos, gators: emptyLift }]);
 });

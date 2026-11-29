@@ -65,6 +65,14 @@ test("two numbers joined by x are reps x weight, and three are sets x reps x wei
   assert.equal(WORKOUT_INSTRUCTIONS.includes("above 50"), false);
 });
 
+test("a failed set counts the rep it failed and ticks failed, never dropping that rep", () => {
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("its reps count every rep tried, the failed one included, never only the reps made"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("got 2 then failed the third are each reps 3 with failed true"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("When the sets differed in weight or reps, or any set failed, list every set"));
+  const set = WORKOUT_TASK.schema.properties.lifts.items.properties.hippos.properties.detail.items;
+  assert.deepEqual(set.required, ["kg", "reps", "failed"]);
+});
+
 test("a burn worked out again after an edit is its own task, answering the burn alone", () => {
   assert.equal(BURN_TASK.name, "burn");
   assert.deepEqual(BURN_TASK.schema.required, ["burn", "assumptions"]);

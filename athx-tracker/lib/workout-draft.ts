@@ -8,8 +8,9 @@ const kg = amount.max(1000).nullable();
 const reps = amount.int().min(1).max(100).nullable();
 const liftSide = z.object({
   kg, sets: amount.int().min(1).max(50).nullable(), reps,
-  // Each set in order when they differed. An estimator from before sets could differ omits it.
-  detail: z.array(z.object({ kg, reps }).strict()).max(50).optional(),
+  // Each set in order when they differed or one failed. An estimator from before sets could
+  // differ omits it, and one from before failed sets omits failed.
+  detail: z.array(z.object({ kg, reps, failed: z.boolean().optional() }).strict()).max(50).optional(),
 }).strict();
 const stationSide = z.object({ completed: amount.nullable(), seconds, kg: amount.positive().max(1000).nullable() }).strict();
 // The bounds of a burn saved on a session.

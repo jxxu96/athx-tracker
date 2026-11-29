@@ -71,7 +71,10 @@
   x, as in `1 x 2 at 185 lb`, makes the two numbers sets x reps, and a weight
   unit marks its number as the weight wherever it sits (`60 kg x 8` is 8 reps
   at 60 kg). An omitted unit follows the lb/kg switch. Sets that differ, such as
-  `5x135, 3x185, 1x225`, open Advanced with a row for each. Named results stay
+  `5x135, 3x185, 1x225`, open Advanced with a row for each. A set you say
+  failed keeps every rep you tried and ticks its failed box: "tried 3 and
+  failed" is 3 reps with the last failed, never 2, and it opens Advanced, since
+  only a set's row has that box. Named results stay
   with that athlete, and missing numbers stay blank for review, saving as 0
   if left: a weight never said is unweighted. Lifts, workouts
   and MetCons are matched to the names already in the list, including typos and
