@@ -39,14 +39,18 @@ ENV NODE_ENV=production \
   DATABASE_FILE=/data/athx.db \
   BUILD_SHA=${BUILD_SHA}
 
-COPY --from=prod-deps /app/node_modules ./node_modules
-COPY --from=build /app/.next ./.next
-COPY --from=build /app/public ./public
+# Owned by node as they land. A recursive chown afterwards copied every file
+# into a layer of its own, so node_modules and .next were stored twice and each
+# deploy pulled ~310 MB where ~76 MB had changed.
+COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/.next ./.next
+COPY --from=build --chown=node:node /app/public ./public
 # The migrations ship with the image: a fresh volume builds its own tables.
-COPY --from=build /app/drizzle ./drizzle
-COPY package.json next.config.mjs ./
+COPY --from=build --chown=node:node /app/drizzle ./drizzle
+COPY --chown=node:node package.json next.config.mjs ./
 
-RUN mkdir -p /data && chown -R node:node /data /app
+# Only the two directories themselves; everything inside /app is node's already.
+RUN mkdir -p /data && chown node:node /data /app
 USER node
 EXPOSE 3000
 
