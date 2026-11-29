@@ -199,6 +199,23 @@
   at a time, and a dish cannot wait in the queue for later. Templates and
   replies to an estimate are for a single meal, so a split meal does not offer
   them. The two saved meals are separate entries, edited one at a time.
+  A meal already saved can be split by dish too: editing it offers **Split by
+  dish**, which turns the edit into a meal for both, cut as a new meal would
+  be, with the figures it was saved with as the first dish. Saving writes your
+  share over the meal being edited, and the other athlete's share over their
+  copy of it: the meal saved with it for both, whether logged that way or
+  estimated in the background, found when they have the same day, time,
+  sitting, name and every figure. A meal the other logged on their own, or a
+  copy changed since, is not that copy, so their share is saved as a new
+  meal, and the line under the shares says which it will be
+  (`lib/meal-resplit.ts`). Whoever ends up with no share of any dish has
+  their saved meal deleted, so nothing is counted twice, and an unsaved edit
+  of the copy is dropped, since saving it would undo the split. A meal still
+  waiting for its background estimate is split once its figures are in. A
+  meal that holds part of a dish, which its assumptions show with a "The
+  whole dish" line, is not split again: it has only that part's figures, and
+  estimating its dish again would bring back the whole dish. To change the
+  shares of a meal already split, delete both and log it again.
 - **Photos** — **Take photo**, **Library**, **File** and **Paste** sit under the description,
   in one row. Take photo asks the phone for a new picture from the rear camera: the
   phone's own camera takes it, through the file picker's `capture`, so the
