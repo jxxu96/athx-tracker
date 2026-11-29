@@ -582,16 +582,13 @@ export type ZoneStart = { score: number; day: string };
  * in order, rather than halving on the assumption that a score once there stays.
  */
 export function raceStart(records: RecordItem[]): Record<RaceZone, ZoneStart | null> {
-  const days = [
-    ...new Set(
-      records
-        .filter((record) => record.kind === "workout" && record.athlete !== "team")
-        .map((record) => record.day),
-    ),
-  ].sort();
+  // Every plan reads only the athletes' own sessions (workoutsOf), so the rest
+  // of the journal is set aside once, rather than refiltered on every day tried.
+  const sessions = records.filter((record) => record.kind === "workout" && record.athlete !== "team");
+  const days = [...new Set(sessions.map((record) => record.day))].sort();
   const found: Record<RaceZone, ZoneStart | null> = { strength: null, endurance: null, metcon: null };
   for (const day of days) {
-    const upTo = records.filter((record) => record.day <= day);
+    const upTo = sessions.filter((record) => record.day <= day);
     for (const { key } of RACE_ZONES) {
       if (found[key]) continue;
       const score = ZONE_SCORE[key](upTo);
