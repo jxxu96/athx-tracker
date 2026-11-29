@@ -25,6 +25,7 @@ import type { JournalSummary } from "@/lib/summary";
 import {
   carriedDown,
   liftTotal,
+  progressColumns,
   progressMarks,
   shownGap,
   toGo,
@@ -44,7 +45,8 @@ const PEOPLE = ["hippos", "gators"] as const;
  * Start stays a light grey dot. Latest is an empty ring in the athlete's
  * colour, best is that ring with diagonal stripes, and the target is solid.
  * A best carried down from fewer reps, worked out rather than lifted, is the
- * ring with a dot in the middle instead of the stripes.
+ * ring with a dot in the middle instead of the stripes; the lifted best
+ * beside it keeps the stripes.
  * These stay at full strength: a faded athlete colour vanished on dark.
  */
 const START_FILL = { background: "var(--muted-foreground)", opacity: 0.5 };
@@ -52,6 +54,7 @@ const START_FILL = { background: "var(--muted-foreground)", opacity: 0.5 };
 const MARK_BOX: Record<ProgressMark, string> = {
   start: "size-2.5",
   latest: "size-4",
+  lifted: "size-4",
   best: "size-4",
   target: "size-4",
 };
@@ -95,8 +98,8 @@ function MarkFace({
       />
     );
   }
-  if (kind === "best") {
-    const fill = estimated ? centreDot : hatch;
+  if (kind === "best" || kind === "lifted") {
+    const fill = kind === "best" && estimated ? centreDot : hatch;
     return (
       <span
         aria-hidden="true"
@@ -138,21 +141,32 @@ function Stat({
   value,
   notes,
   swatch,
+  narrow = false,
 }: {
   label: React.ReactNode;
   value: string;
   notes: string[];
   swatch?: React.ReactNode;
+  /**
+   * One of five columns. On a phone the swatch sits over its label, with less
+   * padding and smaller notes, so each line stays whole.
+   */
+  narrow?: boolean;
 }) {
+  const notesText = narrow ? "text-[10px] sm:text-[11px]" : "text-[11px]";
   return (
-    <div className="min-w-0 pr-2">
-      <dt className="flex items-center gap-1 text-[11px] text-muted-foreground">
+    <div className={`min-w-0 ${narrow ? "pr-1 last:pr-0 sm:pr-2" : "pr-2"}`}>
+      <dt
+        className={`flex text-[11px] text-muted-foreground ${
+          narrow ? "flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-1" : "items-center gap-1"
+        }`}
+      >
         {swatch}
         {label}
       </dt>
       <dd className="mt-0.5 text-sm font-semibold tabular-nums sm:text-base">{value}</dd>
       {notes.map((note, index) => (
-        <dd key={index} className="text-[11px] text-muted-foreground">
+        <dd key={index} className={`${notesText} text-muted-foreground`}>
           {note}
         </dd>
       ))}
@@ -160,7 +174,7 @@ function Stat({
   );
 }
 
-const MARK_LAYER: Record<ProgressMark, number> = { target: 1, start: 2, latest: 3, best: 4 };
+const MARK_LAYER: Record<ProgressMark, number> = { target: 1, start: 2, latest: 3, lifted: 4, best: 5 };
 
 function Mark({
   kind,
@@ -183,17 +197,19 @@ function Mark({
   );
 }
 
-/** Each mark's figure below the bar, in the order of the four columns. */
-const COLUMN: Record<ProgressMark, number> = { start: 0, latest: 1, best: 2, target: 3 };
 /** The line sits this far down the bar; leaders turn in lanes below it. */
 const LINE_Y = 10;
 const LANE_Y = (lane: number) => LINE_Y + 8 + lane * 5;
-const BAR_HEIGHT = LANE_Y(3) + 12;
+/** Room for a lane a mark, and never less than the four columns take. */
+const barHeight = (marks: number) => LANE_Y(Math.max(3, marks - 1)) + 12;
 
 /** Along the line, which is inset 8px from each side so end marks stay whole. */
 const alongLine = (at: number) => `calc(8px + (100% - 16px) * ${at / 100})`;
-/** A column's swatch, centred on each quarter of the row. */
-const atColumn = (column: number) => `calc(25% * ${column} + 8px)`;
+/** A column's swatch, centred on its share of the row. */
+const atColumn = (column: number, columns: number) => `calc(${100 / columns}% * ${column} + 8px)`;
+
+/** The figures' grid, one column each. Written out so Tailwind keeps both. */
+const GRID: Record<number, string> = { 4: "grid-cols-4", 5: "grid-cols-5" };
 
 function Leader({
   from,
@@ -201,6 +217,7 @@ function Leader({
   lane,
   color,
   origin = LINE_Y,
+  bottom,
 }: {
   from: string;
   to: string;
@@ -208,6 +225,8 @@ function Leader({
   color: string;
   /** Where the bar line sits. Leaders keep their drop below it. */
   origin?: number;
+  /** Where the figures start, below the line's own drop. */
+  bottom: number;
 }) {
   const drop = origin - LINE_Y;
   const y = LANE_Y(lane) + drop;
@@ -229,7 +248,7 @@ function Leader({
       />
       <span
         className="absolute w-0 border-l"
-        style={{ ...line, left: to, top: y, height: BAR_HEIGHT + drop - y }}
+        style={{ ...line, left: to, top: y, height: bottom + drop - y }}
       />
     </>
   );
@@ -244,6 +263,7 @@ function Bar({
   color,
   unit,
   leaders = false,
+  columns = progressColumns(false),
   runner,
   bagel = false,
   bestEstimated = false,
@@ -252,6 +272,8 @@ function Bar({
   color: string;
   unit: WeightUnit;
   leaders?: boolean;
+  /** The figures under the bar, left to right, which the leaders run to. */
+  columns?: ProgressMark[];
   /** The best was carried down from fewer reps, so its mark is the dotted ring. */
   bestEstimated?: boolean;
   /** Whose creature runs this line. Omitted, the line is only the marks. */
@@ -259,13 +281,16 @@ function Bar({
   /** Bagel on the head. Only set after a missed protein week, and only Mon–Wed. */
   bagel?: boolean;
 }) {
+  const column = (key: ProgressMark) => columns.indexOf(key);
+  const share = 100 / columns.length;
   const lanes = leaderLanes(
-    bar.marks.map((mark) => ({ from: mark.at, to: COLUMN[mark.key] * 25 + 2 })),
+    bar.marks.map((mark) => ({ from: mark.at, to: column(mark.key) * share + 2 })),
   );
   const last = bar.ticks.length - 1;
   // The creature stands on the line. The gap above it keeps the bagel off the clip.
   const origin = runner ? RUNNER_BOX + RUNNER_GAP : LINE_Y;
-  const height = (leaders ? BAR_HEIGHT : LINE_Y * 2) + (origin - LINE_Y);
+  const bottom = barHeight(bar.marks.length);
+  const height = (leaders ? bottom : LINE_Y * 2) + (origin - LINE_Y);
   return (
     <div aria-hidden="true">
       <div className="relative h-4 text-[10px] leading-4 text-muted-foreground tabular-nums">
@@ -307,10 +332,11 @@ function Bar({
               <Leader
                 key={mark.key}
                 from={alongLine(mark.at)}
-                to={atColumn(COLUMN[mark.key])}
+                to={atColumn(column(mark.key), columns.length)}
                 lane={lanes[index]}
                 color={mark.key === "start" ? "var(--muted-foreground)" : color}
                 origin={origin}
+                bottom={bottom}
               />
             ))
           : null}
@@ -373,10 +399,15 @@ function Total({
 }) {
   const color = ATHLETES[athlete].color;
   const total: LiftTotal = liftTotal(windows, targets, athlete);
+  // What the three were lifted at, beside a best that rests on one worked out.
+  const lifted = total.bestCarried ? total.lifted : null;
+  const columns = progressColumns(lifted !== null);
+  const narrow = columns.length > 4;
   const marks = progressMarks(
     {
       start: asSet(total.start),
       latest: asSet(total.latest),
+      lifted: asSet(lifted),
       best: asSet(total.best),
       target: total.target ?? 0,
     },
@@ -398,26 +429,33 @@ function Total({
             color={color}
             unit={unit}
             leaders
+            columns={columns}
             runner={athlete}
             bagel={bagel}
             bestEstimated={total.bestCarried}
           />
         ) : null}
-        <dl className="grid grid-cols-4">
-          <Stat label="Start" value={figure(total.start)} notes={[]} swatch={total.start ? <Swatch kind="start" /> : null} />
+        <dl className={`grid ${GRID[columns.length]}`}>
+          <Stat narrow={narrow} label="Start" value={figure(total.start)} notes={[]} swatch={total.start ? <Swatch kind="start" /> : null} />
           <Stat
+            narrow={narrow}
             label="Latest"
             value={figure(total.latest)}
             notes={[]}
             swatch={total.latest ? <Swatch kind="latest" color={color} /> : null}
           />
+          {lifted !== null ? (
+            <Stat narrow={narrow} label="Best" value={figure(lifted)} notes={[]} swatch={<Swatch kind="lifted" color={color} />} />
+          ) : null}
           <Stat
+            narrow={narrow}
             label={bestLabel(total.bestCarried)}
             value={figure(total.best)}
             notes={[]}
             swatch={total.best ? <Swatch kind="best" color={color} estimated={total.bestCarried} /> : null}
           />
           <Stat
+            narrow={narrow}
             label="Target"
             value={figure(total.target)}
             notes={targetNotes(total.target ?? 0, total.best, unit)}
@@ -445,7 +483,12 @@ function Lift({
   const color = ATHLETES[athlete].color;
   const label = `${ATHLETES[athlete].name} ${lift.name.toLowerCase()}`;
   const { start, latest, best } = lift;
-  const marks = progressMarks(lift, unit);
+  const estimated = carriedDown(best, lift.reps);
+  // What was lifted at the rep max, beside a best worked out from fewer reps.
+  const lifted = estimated ? lift.lifted ?? null : null;
+  const columns = progressColumns(lifted !== null);
+  const narrow = columns.length > 4;
+  const marks = progressMarks({ ...lift, lifted }, unit);
   const heading = (
     <h3 className="text-lg font-medium">
       {lift.name} <span className="font-normal text-muted-foreground">· {lift.reps}RM</span>
@@ -473,7 +516,6 @@ function Lift({
       </div>
     );
 
-  const estimated = carriedDown(best, lift.reps);
   const share = targetPercent(best.kg, lift.target);
   const gained = shownGap(start.kg, best.kg, unit);
   // The set each figure comes from, so a carried-down single shows what it rests on.
@@ -496,31 +538,45 @@ function Lift({
             color={color}
             unit={unit}
             leaders
+            columns={columns}
             runner={athlete}
             bagel={bagel}
             bestEstimated={estimated}
           />
         ) : null}
-        <dl className="grid grid-cols-4">
+        <dl className={`grid ${GRID[columns.length]}`}>
           <Stat
+            narrow={narrow}
             label="Start"
             value={formatWeight(start.kg, unit)}
             notes={notes(start)}
             swatch={marks ? <Swatch kind="start" /> : null}
           />
           <Stat
+            narrow={narrow}
             label="Latest"
             value={formatWeight(latest.kg, unit)}
             notes={notes(latest)}
             swatch={marks ? <Swatch kind="latest" color={color} /> : null}
           />
+          {lifted ? (
+            <Stat
+              narrow={narrow}
+              label="Best"
+              value={formatWeight(lifted.kg, unit)}
+              notes={notes(lifted)}
+              swatch={marks ? <Swatch kind="lifted" color={color} /> : null}
+            />
+          ) : null}
           <Stat
+            narrow={narrow}
             label={bestLabel(estimated)}
             value={formatWeight(best.kg, unit)}
             notes={notes(best)}
             swatch={marks ? <Swatch kind="best" color={color} estimated={estimated} /> : null}
           />
           <Stat
+            narrow={narrow}
             label="Target"
             value={lift.target > 0 ? formatWeight(lift.target, unit) : "—"}
             notes={targetNotes(lift.target, best.kg, unit)}

@@ -17,6 +17,7 @@ import {
   progressLift,
   strengthProgress,
   leaderLanes,
+  progressColumns,
   progressMarks,
   progressScale,
   shownGap,
@@ -266,6 +267,24 @@ test("the bar fits its scale to the figures, in round steps", () => {
     ["target"],
   );
   assert.equal(progressMarks({ start: null, latest: null, best: null, target: 0 }, "kg"), null);
+
+  // A lifted best is placed when given, between latest and best.
+  assert.deepEqual(
+    progressMarks({ start: at(50), latest: at(80), lifted: at(90), best: at(120), target: 100 }, "kg")!
+      .marks.map(({ key, at: place }) => [key, place]),
+    [
+      ["start", 12.5],
+      ["latest", 50],
+      ["lifted", 62.5],
+      ["best", 100],
+      ["target", 75],
+    ],
+  );
+});
+
+test("the lifted best gets its own column only beside a worked-out best", () => {
+  assert.deepEqual(progressColumns(false), ["start", "latest", "best", "target"]);
+  assert.deepEqual(progressColumns(true), ["start", "latest", "lifted", "best", "target"]);
 });
 
 test("progressScale never runs below zero", () => {
@@ -372,6 +391,35 @@ test("a best carried down from fewer reps is told apart from one lifted", () => 
   assert.equal(carriedDown(jerkOf([workout({ lifts: [lift("Split jerk", 80)] })]).best, 1), false);
 });
 
+test("the lifted best stands beside a best carried down from fewer reps", () => {
+  const deadlift = (records: Workout[]) =>
+    liftProgress(records, "gators", none).find((row) => row.key === "deadlift")!;
+  // A double read as a 3RM outweighs the triple done before it.
+  const row = deadlift([
+    workout({ id: "a", day: "2026-09-01", lifts: [lift("Deadlift", 130, 3, 3)] }),
+    workout({ id: "b", day: "2026-09-08", lifts: [lift("Deadlift", 145, 1, 2)] }),
+  ]);
+  assert.equal(carriedDown(row.best, row.reps), true);
+  assert.equal(Math.round(row.best!.kg * 100) / 100, 140.86);
+  assert.deepEqual(row.lifted, { kg: 130, day: "2026-09-01", setKg: 130, reps: 3 });
+  // Five reps count as lifted at their load, never carried up.
+  assert.equal(deadlift([workout({ lifts: [lift("Deadlift", 120, 1, 5)] })]).lifted!.kg, 120);
+  // Only doubles logged: nothing lifted at three yet.
+  assert.equal(deadlift([workout({ lifts: [lift("Deadlift", 145, 1, 2)] })]).lifted, null);
+
+  // A double done at the figure a single was worked out to is the best, though later.
+  const squat = liftProgress(
+    [
+      workout({ id: "a", day: "2026-09-01", lifts: [lift("Back squat", 36, 1, 1)] }),
+      workout({ id: "b", day: "2026-09-08", lifts: [lift("Back squat", 35, 1, 2)] }),
+    ],
+    "gators",
+    none,
+  ).find((each) => each.key === "backSquat")!;
+  assert.equal(squat.best!.day, "2026-09-08");
+  assert.equal(carriedDown(squat.best, squat.reps), false);
+});
+
 test("the total's best is marked carried down when any of its three is", () => {
   const done = [lift("Overhead press", 40), lift("Back squat", 100, 1, 2), lift("Deadlift", 120, 1, 3)];
   assert.equal(liftTotal(strengthProgress([workout({ lifts: done })], "gators"), none, "gators").bestCarried, false);
@@ -379,6 +427,15 @@ test("the total's best is marked carried down when any of its three is", () => {
   const carried = liftTotal(strengthProgress([workout({ lifts: deadliftDouble })], "gators"), none, "gators");
   assert.ok(carried.best! > 0);
   assert.equal(carried.bestCarried, true);
+  // Nothing lifted at three for the deadlift, so no lifted total.
+  assert.equal(carried.lifted, null);
+  const withTriple = liftTotal(
+    strengthProgress([workout({ lifts: [...deadliftDouble, lift("Deadlift", 110, 1, 3)] })], "gators"),
+    none,
+    "gators",
+  );
+  assert.equal(withTriple.bestCarried, true);
+  assert.equal(withTriple.lifted, 40 + 100 + 110);
   // With no total there is nothing to mark.
   const partial = liftTotal(
     strengthProgress([workout({ lifts: [lift("Back squat", 100, 1, 1)] })], "gators"),

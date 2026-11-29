@@ -16,8 +16,15 @@
   is the set it comes from. A best carried down from fewer reps was worked
   out, not lifted: on the bar it is a ring with a dot in the middle in place
   of the hatched ring, and its column reads Est. best (`carriedDown` in
-  `lib/progress.ts`). The total's best is marked the same way when any of its
-  three is. Start is the first day the lift was logged, and a
+  `lib/progress.ts`). Beside it, in a column of its own reading Best with the
+  hatched ring on the bar, is the best actually lifted at the rep max: the
+  most any set of at least that many reps has shown, so for a 3RM deadlift the
+  heaviest triple (`lifted` on each lift's figures). It is left out when no
+  such set has been logged yet. How far is left and the share of the target
+  still count from the estimate, the figure the race estimate counts. A best
+  lifted at the same figure as one worked out stands over it. The total's
+  best is marked the same way when any of its three is, with each one's
+  lifted best added beside it. Start is the first day the lift was logged, and a
   best belongs to the first day it was reached. Names are
   matched the way a described workout's are, so "OHP" typed under Other counts,
   while push press, front squat and Romanian deadlift stay lifts of their own.
