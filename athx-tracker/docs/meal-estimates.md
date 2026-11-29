@@ -62,7 +62,9 @@ save rather than at its two-minute retry timer, and a meal logged for both
 athletes is estimated once and both records are filled with the same figures.
 While one is waiting, the app looks for its figures every 15 seconds, and a
 popup says when they arrive, from whichever section is open. It is offered
-for a meal that is not split by dish, which the queue cannot fill, and
+for a meal that is not split by dish, which the queue cannot fill (once its
+figures are in, editing it from the Log can split it; see
+[Meal](meal.md)), and
 until there is an estimate on the form, since a queued meal would throw those
 figures away. A meal with photos is queued with them; see [Photos](#photos). Background estimates do not count toward the 60 a day. They
 need the estimator: with only `XAI_API_KEY` set, the button is not offered,

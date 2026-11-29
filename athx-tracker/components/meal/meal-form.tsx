@@ -121,6 +121,15 @@ import {
 import { SizeSlider } from "@/components/size-slider";
 import { withoutShares, writtenDishes } from "@/lib/dish-split";
 import {
+  resplitBlock,
+  resplitIds,
+  resplitNote,
+  resplitOf,
+  resplitRemovals,
+  sharedCopy,
+  type Resplit,
+} from "@/lib/meal-resplit";
+import {
   anchorItem,
   assumptionSources,
   blankSeeds,
@@ -203,18 +212,22 @@ export function MealForm({
   onStartNew?: () => void;
   /** This meal thrown away, for a fresh one: gone, not set aside. */
   onDiscard?: () => void;
-  onSave: (batch: Meal[]) => Promise<void>;
+  /** Meals to save, and saved meals to delete: a meal split after saving can leave one with no share. */
+  onSave: (batch: Meal[], removed: string[]) => Promise<void>;
   onSaveTemplates: (next: MealTemplates, notice: string) => Promise<void>;
   /** Whether an estimate is out for this meal, said once its draft holds what came back. */
   onWorking?: (working: boolean) => void;
   /** An estimate is in, or failed, for the meal named. */
   onEstimateComplete?: (error?: string, called?: string) => void;
 }) {
-  // Controlled by the switch in the header, so the two never disagree.
-  // An open edit stays on that record's athlete; the header keeps its own switch.
-  const who: LoggingFor = editing ? editing.athlete : loggingFor;
   // A draft's fields win over the entry being edited: they are what was typed since.
   const from = draft?.state ?? null;
+  // An edit split by dish is a meal for both from then on, saved over the
+  // meal being edited and the other athlete's copy of it (`lib/meal-resplit.ts`).
+  const [resplit, setResplit] = useState<Resplit | null>(() => (editing ? resplitOf(from?.resplit) : null));
+  // Controlled by the switch in the header, so the two never disagree.
+  // An open edit stays on that record's athlete; the header keeps its own switch.
+  const who: LoggingFor = editing ? (resplit ? "both" : editing.athlete) : loggingFor;
   const [day, setDay] = useState(textOf(from?.day, editing?.day ?? today));
   // A new meal starts at the clock; an older one without a time stays without.
   const [time, setTime] = useState(textOf(from?.time, editing ? editing.time ?? "" : clockTime()));
@@ -323,8 +336,9 @@ export function MealForm({
   // An ingredient being estimated on its own, to add to the meal.
   // A shared meal written down dish by dish. Any dishes at all make this a
   // split meal; removing the last goes back to one meal. An edit is one
-  // person's record, so it never splits.
-  const [dishes, setDishes] = useState<DishDraft[]>(() => (editing ? [] : dishesOf(from?.dishes)));
+  // person's record, so it splits only once Split by dish makes it a meal
+  // for both.
+  const [dishes, setDishes] = useState<DishDraft[]>(() => (editing && !resplit ? [] : dishesOf(from?.dishes)));
   // Which dishes are being estimated. Several can be, and a finished one
   // only takes itself off, so it cannot clear one that is still out.
   const estimatingDishes = useRef(new Set<string>());
@@ -340,9 +354,10 @@ export function MealForm({
   });
   const [dishErrors, setDishErrors] = useState<Record<string, string>>({});
   // A meal for both is split by dish unless you say it was the same meal for
-  // each of you. Dishes already written stay split whoever it is for.
+  // each of you. Dishes already written stay split whoever it is for. An edit
+  // is split only once Split by dish turns it into a meal for both.
   const [unsplit, setUnsplit] = useState(from?.unsplit === true);
-  const splitting = !editing && (dishes.length > 0 || (who === "both" && !unsplit));
+  const splitting = resplit !== null || (!editing && (dishes.length > 0 || (who === "both" && !unsplit)));
   // Split, but with no dishes yet: the description waits to become them.
   const describing = splitting && dishes.length === 0;
   const eaters = who === "both" ? EATERS : ([who] as const);
@@ -430,7 +445,7 @@ export function MealForm({
     snapshot: JSON.stringify({
       day, time, picked, description, prompt, name, macros, ethanol, fiber, assumptions, intake,
       confidence, answeredBy, source, adjusted, conversation, reply, kept, draftIds,
-      dishes, unsplit, partials, included, ingredients, items, itemsEdited, mealScale,
+      dishes, unsplit, resplit, partials, included, ingredients, items, itemsEdited, mealScale,
     }),
     summary: (
       name.trim() ||
@@ -552,6 +567,17 @@ export function MealForm({
     setName(mealName);
     setError("");
     setDishes(made.length ? made : [emptyDish(newId())]);
+  }
+
+  /**
+   * A saved meal split by dish: from here on a meal for both, cut as a new
+   * meal would be. The other athlete's copy is looked for now, among the
+   * meals as saved, so the edits since do not stop it matching.
+   */
+  function splitSaved() {
+    if (!editing) return;
+    setResplit({ copyId: sharedCopy(editing, meals)?.id ?? null });
+    splitByDish();
   }
 
   function changeDish(id: string, change: (dish: DishDraft) => DishDraft) {
@@ -1192,8 +1218,8 @@ export function MealForm({
     });
   }
 
-  async function saveRecords(batch: Meal[]) {
-    await onSave(batch);
+  async function saveRecords(batch: Meal[], removed: string[] = []) {
+    await onSave(batch, removed);
     // Saved: the draft has done its job.
     finish(true);
     setDraftIds({ hippos: newId(), gators: newId() });
@@ -1307,13 +1333,15 @@ export function MealForm({
     if (taken.some((dish, index) => dish !== dishes[index])) setDishes(taken);
     const when = validateWhen();
     const read = when ? null : readDishes(taken);
+    // A saved meal split again overwrites the meals already logged.
+    const saved = editing && resplit ? { editing, resplit } : null;
     const split = read?.ok
       ? splitMeal({
           eaters,
           meal: { kind: "meal", day, ...(time ? { time } : {}), meal: slot },
           name,
           dishes: read.dishes,
-          ids: draftIds,
+          ids: saved ? resplitIds(saved.editing, saved.resplit, draftIds) : draftIds,
         })
       : null;
     const problem = when || (read && !read.ok ? read.error : "") || (split && !split.ok ? split.error : "");
@@ -1321,7 +1349,7 @@ export function MealForm({
     if (problem || !split?.ok) return;
     setSaving(true);
     try {
-      await saveRecords(split.meals);
+      await saveRecords(split.meals, saved ? resplitRemovals(saved.editing, saved.resplit, split.meals) : []);
       reset();
     } finally {
       setSaving(false);
@@ -1395,6 +1423,8 @@ export function MealForm({
   // Not once there is an estimate: a queued meal saves zero macros, and would
   // throw away the figures already on the form.
   const canQueue = queueReady && conversation.length === 0 && !rejected && !splitting && !expanded;
+  // Why this saved meal cannot be split by dish, if it cannot.
+  const splitBlock = editing ? resplitBlock(editing) : "";
   const seeds = itemSeeds();
   const table = tableSize(dishes);
   // One identity each, so the template list is not drawn again for every key.
@@ -1541,6 +1571,9 @@ export function MealForm({
                 />
               </div>
               <DishShares dishes={dishes} eaters={eaters} />
+              {editing && resplit ? (
+                <p className="text-[11px] text-muted-foreground">{resplitNote(editing, resplit)}</p>
+              ) : null}
             </section>
         </fieldset>
       ) : (
@@ -1623,13 +1656,22 @@ export function MealForm({
             {saving ? "Saving…" : "Save and estimate in background"}
           </Button>
         ) : null}
-        {who === "both" && !editing ? (
+        {editing && !resplit ? (
+          splitBlock ? (
+            <p className="text-[11px] text-muted-foreground">{splitBlock}</p>
+          ) : (
+            <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={splitSaved}>
+              <Split />
+              Split by dish
+            </Button>
+          )
+        ) : who === "both" ? (
           <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={splitByDish}>
             <Split />
             Split by dish
           </Button>
         ) : null}
-        {describing ? (
+        {describing && !resplit ? (
           <Button
             type="button"
             variant="ghost"
@@ -1679,7 +1721,7 @@ export function MealForm({
               // leave the open meal looking like it changed athlete.
               if (!editing) onLoggingFor(next);
             }}
-            options={(editing
+            options={(editing && !resplit
               ? (["hippos", "gators"] as const)
               : (["hippos", "gators", "both"] as const)
             ).map((key) => ({

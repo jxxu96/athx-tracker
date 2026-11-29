@@ -916,3 +916,97 @@ test("a dish's items are checked against its calories without being enforced, an
   );
   expect(hippos?.assumptions).toContain("50% of Garlic naan [200 kcal, 5P, 30C, 6F, 1 fiber]\nThe whole dish [400 kcal, 10P, 60C, 12F, 2 fiber]\nGarlic naan");
 });
+
+/** Meals saved straight to the journal, as an earlier save or the background worker leaves them. */
+async function logMeals(page: Page, records: Omit<SavedMeal, "day">[]) {
+  await page.evaluate(async (records) => {
+    const day = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    for (const record of records) {
+      const response = await fetch("/api/records", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...record, day }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+    }
+  }, records);
+  await page.reload();
+}
+
+async function editFromLog(page: Page, name: string, athlete: "Hippos" | "Gators") {
+  await page.getByRole("button", { name: "Log", exact: true }).click();
+  await page.getByRole("listitem").filter({ hasText: name }).filter({ hasText: `${athlete} ·` })
+    .getByRole("button", { name: "Edit entry" }).click();
+  await expect(page.getByText(`Editing ${name}`)).toBeVisible();
+}
+
+test("a meal saved the same for each of you is split by dish later, over both copies", async ({ page }) => {
+  const shared = {
+    kind: "meal" as const, time: "19:30", name: "Shared pizza night", meal: "Dinner", source: "manual", assumptions: "",
+    macros: { calories: 1300, protein: 48, carbs: 116, fat: 64, fiber: 10, alcohol: 0 },
+  };
+  const hipposId = crypto.randomUUID();
+  const gatorsId = crypto.randomUUID();
+  await logMeals(page, [{ ...shared, id: hipposId, athlete: "hippos" }, { ...shared, id: gatorsId, athlete: "gators" }]);
+  await editFromLog(page, "Shared pizza night", "Gators");
+
+  await page.getByRole("button", { name: "Split by dish" }).click();
+  await expect(dish(page, 1).getByLabel("Calories (kcal)")).toHaveValue("1300");
+  await expect(page.getByText(/^Saving puts Gators' share on this meal and Hippos' share on Hippos' copy of it/)).toBeVisible();
+  await expect(page.getByRole("group", { name: "Athlete" }).getByRole("button", { name: "Both" })).toHaveAttribute("aria-pressed", "true");
+  await fillDish(page, 1, { name: "Pizza, 12 inch", calories: "880", protein: "36", carbs: "100", fat: "30", fiber: "6" });
+  await dish(page, 1).getByLabel("Hippos (%)").fill("40");
+  await page.getByRole("button", { name: "Add dish" }).click();
+  await fillDish(page, 2, { name: "Caesar salad", calories: "420", protein: "12", carbs: "16", fat: "34", fiber: "4" });
+  await dish(page, 2).getByLabel("Hippos (%)").fill("100");
+
+  // The split edit outlives a reload, still pointed at both copies.
+  await page.reload();
+  await page.getByRole("button", { name: "Meal", exact: true }).click();
+  await expect(page.getByText("Editing Shared pizza night")).toBeVisible();
+  await expect(dish(page, 2).getByLabel("Hippos (%)")).toHaveValue("100");
+  await expect(page.getByText(/^Saving puts Gators' share on this meal/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Update meal", exact: true }).click();
+  await expect(page.getByText("Meal split between Hippos and Gators", { exact: true })).toBeVisible();
+  await expect.poll(async () =>
+    (await meals(page))
+      .filter((meal) => meal.name === "Shared pizza night")
+      .map(({ id, athlete, time, macros }) => ({ id, athlete, time, calories: macros.calories, fiber: macros.fiber }))
+      .sort((a, b) => a.athlete.localeCompare(b.athlete)),
+  ).toEqual([
+    { id: gatorsId, athlete: "gators", time: "19:30", calories: 528, fiber: 3.6 },
+    { id: hipposId, athlete: "hippos", time: "19:30", calories: 772, fiber: 6.4 },
+  ]);
+});
+
+test("a meal logged for one is split later, and a meal left with no share is deleted", async ({ page }) => {
+  const id = crypto.randomUUID();
+  await logMeals(page, [{
+    id, kind: "meal", athlete: "gators", time: "12:15", name: "Burrito for one", meal: "Lunch", source: "manual",
+    assumptions: "", macros: { calories: 900, protein: 40, carbs: 100, fat: 36 },
+  }]);
+  await editFromLog(page, "Burrito for one", "Gators");
+  await page.getByRole("button", { name: "Split by dish" }).click();
+  await expect(page.getByText(/^Hippos has no copy of this meal .* adds Hippos' share as a new meal/)).toBeVisible();
+  await dish(page, 1).getByLabel("Hippos (%)").fill("100");
+  await page.getByRole("button", { name: "Update meal", exact: true }).click();
+  await expect(page.getByText("Meal saved for Hippos only", { exact: true })).toBeVisible();
+  await expect.poll(async () =>
+    (await meals(page))
+      .filter((meal) => meal.name === "Burrito for one")
+      .map((meal) => ({ mine: meal.id === id, athlete: meal.athlete, meal: meal.meal, calories: meal.macros.calories })),
+  ).toEqual([{ mine: false, athlete: "hippos", meal: "Lunch", calories: 900 }]);
+});
+
+test("a meal that is already a share of a split meal is not split again", async ({ page }) => {
+  await logMeals(page, [{
+    id: crypto.randomUUID(), kind: "meal", athlete: "hippos", time: "20:00", name: "Hippos' half of the cake",
+    meal: "Snack", source: "manual",
+    assumptions: "50% of Cake [400 kcal, 5P, 50C, 20F]\nThe whole dish [800 kcal, 10P, 100C, 40F]",
+    macros: { calories: 400, protein: 5, carbs: 50, fat: 20 },
+  }]);
+  await editFromLog(page, "Hippos' half of the cake", "Hippos");
+  await expect(page.getByText(/already part of a split meal/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Split by dish" })).toHaveCount(0);
+});

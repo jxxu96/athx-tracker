@@ -697,35 +697,78 @@ export function Tracker({
     return { reason, bests };
   }, [keep]);
 
-  /** A form's submit. That form then gives way to a fresh one; any meal set aside goes on estimating. */
+  /**
+   * One entry gone, here and on the server, or on this phone until the server
+   * answers, which it says why. A refusal is thrown and leaves it in place.
+   */
+  const drop = useCallback(async (id: string) => {
+    let reason = "";
+    try {
+      // Whether or not the server ever had it, deleting it there is harmless.
+      await deleteRecord(id);
+      changeOutbox((entries) =>
+        entries.filter((entry) => (entry.op === "save" ? entry.record.id : entry.id) !== id),
+      );
+    } catch (error) {
+      if (!retryable(error)) throw error;
+      changeOutbox((entries) => enqueueDelete(entries, id));
+      reason = waitingReason(error);
+    }
+    // An unsaved edit of it would bring it back if it were ever saved.
+    changeDrafts((book) => dropDraftsFor(book, id));
+    setRecords((current) => current.filter((item) => item.id !== id));
+    return reason;
+  }, []);
+
+  /**
+   * A form's submit. That form then gives way to a fresh one; any meal set
+   * aside goes on estimating. A meal split after saving also deletes the
+   * saved meal of whoever was left with no share.
+   */
   const save = useCallback(
-    async (batch: (Workout | Meal)[], slot: FormSlot<Meal> | FormSlot<Workout>) => {
+    async (batch: (Workout | Meal)[], slot: FormSlot<Meal> | FormSlot<Workout>, removed: string[] = []) => {
       let result: Awaited<ReturnType<typeof persist>>;
+      let reason = "";
       try {
         result = await persist(batch);
+        reason = result.reason;
+        for (const id of removed) reason = (await drop(id)) || reason;
       } catch (error) {
         toast.error(message(error));
         throw error;
       }
+      // A meal split while editing writes over the other athlete's copy too,
+      // so an unsaved edit of that copy is out of date, and saving it would
+      // undo the split.
+      const resplit = Boolean(slot.editing) && batch[0]?.kind === "meal" && (batch.length > 1 || removed.length > 0);
+      if (resplit) {
+        for (const record of batch)
+          if (record.id !== slot.editing?.id) changeDrafts((book) => dropDraftsFor(book, record.id));
+      }
 
-      const label = slot.editing && batch.some((record) => record.id === slot.editing?.id)
-        ? "Entry updated"
-        : batch[0]?.kind === "workout"
-          ? batch.length > 1
-            ? "Sessions saved"
-            : "Session saved"
-          : batch.length > 1
-            ? `Meals saved for ${batch.map((item) => ATHLETES[item.athlete].name).join(" and ")}`
-            : "Meal saved";
-      if (result.reason) toast("Saved on this phone", { description: result.reason, icon: <CloudOff className="size-4" /> });
+      const names = batch.map((item) => ATHLETES[item.athlete].name);
+      const label = resplit
+        ? batch.length > 1
+          ? `Meal split between ${names.join(" and ")}`
+          : `Meal saved for ${names[0]} only`
+        : slot.editing && batch.some((record) => record.id === slot.editing?.id)
+          ? "Entry updated"
+          : batch[0]?.kind === "workout"
+            ? batch.length > 1
+              ? "Sessions saved"
+              : "Session saved"
+            : batch.length > 1
+              ? `Meals saved for ${names.join(" and ")}`
+              : "Meal saved";
+      if (reason) toast("Saved on this phone", { description: reason, icon: <CloudOff className="size-4" /> });
       else toast.success(label);
       announceBests(result.bests);
       if (batch[0]?.kind === "meal") replaceMeal(slot.key);
       else showSession(formSlot(whoRef.current));
       navigate("today");
-      if (!result.reason) void refreshSummary();
+      if (!reason) void refreshSummary();
     },
-    [announceBests, navigate, persist, refreshSummary, replaceMeal, showSession],
+    [announceBests, drop, navigate, persist, refreshSummary, replaceMeal, showSession],
   );
 
   /** A weigh-in or check-in edited in the Log: saved where it stands, without leaving it. */
@@ -773,26 +816,19 @@ export function Tracker({
   }, [persist]);
 
   const remove = useCallback(async (id: string) => {
+    let reason: string;
     try {
-      // Whether or not the server ever had it, deleting it there is harmless.
-      await deleteRecord(id);
-      changeOutbox((entries) =>
-        entries.filter((entry) => (entry.op === "save" ? entry.record.id : entry.id) !== id),
-      );
+      reason = await drop(id);
+    } catch (error) {
+      toast.error(message(error));
+      throw error;
+    }
+    if (reason) toast("Deleted on this phone", { description: reason, icon: <CloudOff className="size-4" /> });
+    else {
       toast.success("Entry deleted");
       void refreshSummary();
-    } catch (error) {
-      if (!retryable(error)) {
-        toast.error(message(error));
-        throw error;
-      }
-      changeOutbox((entries) => enqueueDelete(entries, id));
-      toast("Deleted on this phone", { description: waitingReason(error), icon: <CloudOff className="size-4" /> });
     }
-    // An unsaved edit of it would bring it back if it were ever saved.
-    changeDrafts((book) => dropDraftsFor(book, id));
-    setRecords((current) => current.filter((item) => item.id !== id));
-  }, [refreshSummary]);
+  }, [drop, refreshSummary]);
 
   /**
    * Sends what is waiting, oldest first. It stops at the first that still
@@ -1312,7 +1348,7 @@ export function Tracker({
                 }}
                 onWorking={(working) => mealWorkingChanged(slot.key, working)}
                 onEstimateComplete={(error, called) => mealEstimateFinished(slot, error, called ?? "A meal")}
-                onSave={(batch) => save(batch, slot)}
+                onSave={(batch, removed) => save(batch, slot, removed)}
                 onSaveTemplates={(mealTemplates, notice) =>
                   // Unsaved typing in Setup stays: Setup saves the templates as
                   // they are now, whenever it is saved.

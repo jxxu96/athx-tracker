@@ -655,6 +655,12 @@ function scaleNote(dish: Dish) {
 }
 
 /**
+ * Starts the line under a part share that gives the whole dish's figures, so
+ * a saved meal that holds part of a dish can be told from one that does not.
+ */
+export const WHOLE_DISH = "The whole dish ";
+
+/**
  * What one person's meal says it was: their share of each dish, then the whole
  * dish and how its figures were reached, in the room a meal's assumptions have.
  * The shares come first and are kept whole; each dish's own working is cut to fit.
@@ -668,7 +674,7 @@ export function shareAssumptions(dishes: readonly Dish[], eater: Eater) {
       const counted = dish.count ? ` (${countShare(dish.count, dish.share[eater])})` : "";
       const head = [
         `${percent(dish.share[eater])}% of ${clip(dish.name)}${counted} ${bracketed(yours)}`,
-        ...(whole ? [] : [`The whole dish ${bracketed(dish.macros)}`]),
+        ...(whole ? [] : [`${WHOLE_DISH}${bracketed(dish.macros)}`]),
         ...scaleNote(dish),
       ].join("\n");
       return { head, working: dish.assumptions };
