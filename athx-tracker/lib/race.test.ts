@@ -434,6 +434,13 @@ test("each zone starts from the first day the log could estimate it", () => {
   assert.equal(start.metcon, null);
   assert.equal(strengthPlan(records).combined, 360, "now is still the best logged");
   assert.deepEqual(raceStart([]), { strength: null, endurance: null, metcon: null });
+  // Only sessions score, so meals and weigh-ins, even on earlier days, move no start.
+  const others = [
+    { id: "m", kind: "meal", athlete: "hippos", day: "2026-08-30", name: "Oats", meal: "Breakfast",
+      macros: { calories: 400, protein: 20, carbs: 60, fat: 8 }, source: "manual", assumptions: "" },
+    { id: "bw", kind: "bodyweight", athlete: "gators", day: "2026-09-03", kg: 80 },
+  ] as unknown as Workout[];
+  assert.deepEqual(raceStart([...others, ...records]), start);
 });
 
 test("a start is the first score even when a later day has none", () => {
