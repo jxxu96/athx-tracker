@@ -381,11 +381,15 @@ export function WorkoutForm({
       const nextLiftSide = (side: Side, lift: WorkoutDraft["lifts"][number]): LiftSide => {
         if (!columns.includes(side)) return blankLiftSide();
         const { detail = [], ...whole } = lift[side];
-        // Sets that differed open a row each. Sets that were all the same are the one line.
-        const same = detail.every(set => set.kg === detail[0].kg && set.reps === detail[0].reps);
+        // Sets that differed open a row each, and so does a failed one, since only a row has
+        // the failed box. Sets that were all the same and all made are the one line.
+        const same = detail.every(set => set.kg === detail[0].kg && set.reps === detail[0].reps && !set.failed);
         if (!same) return {
           kg: "", sets: "", reps: "", advanced: true,
-          detail: detail.map(set => ({ kg: load(set.kg), reps: string(set.reps), savedKg: set.kg ?? undefined })),
+          detail: detail.map(set => ({
+            kg: load(set.kg), reps: string(set.reps), savedKg: set.kg ?? undefined,
+            ...(set.failed ? { failed: true } : {}),
+          })),
         };
         const line = detail.length ? { kg: detail[0].kg, sets: detail.length, reps: detail[0].reps } : whole;
         return {

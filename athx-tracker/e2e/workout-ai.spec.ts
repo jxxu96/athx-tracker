@@ -119,6 +119,28 @@ test("sets that differ fill a row each, and reps never said save as none", async
   expect(records.find(w => w.athlete === "gators")?.lifts).toEqual([{ name: "Back squat", kg: 95 * lb, sets: 3, reps: 8 }]);
 });
 
+test("a set described as failed keeps the reps tried and ticks its failed box", async ({ page }) => {
+  const lb = 0.45359237;
+  await page.route("**/api/workout-draft", route => route.fulfill({ json: { draft: {
+    ...draft, elapsed: { hippos: null, gators: null },
+    lifts: [{ name: "Deadlift",
+      hippos: { kg: null, sets: null, reps: null,
+        detail: [{ kg: 315 * lb, reps: 3, failed: false }, { kg: 315 * lb, reps: 3, failed: true }] },
+      gators: { kg: 135 * lb, sets: 3, reps: 5, detail: [] } }],
+  } } }));
+  await page.getByLabel("Workout description").fill("Hippos deadlift 3 at 315, then tried 3 at 315 and failed; Gators 3x5x135");
+  await fill(page).click();
+  // A failed set opens a row each, since only a row has the failed box.
+  await expect(page.getByRole("button", { name: "Hippos advanced sets" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Hippos set 2 reps")).toHaveValue("3");
+  await expect(page.getByRole("checkbox", { name: "Hippos set 1 failed the final rep" })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Hippos set 2 failed the final rep" })).toBeChecked();
+  await page.getByRole("button", { name: "Save session", exact: true }).click();
+  await expect.poll(async () => (await saved(page)).length).toBe(2);
+  const record = (await saved(page)).find(w => w.athlete === "hippos");
+  expect(record?.lifts[0].detail).toEqual([{ kg: 315 * lb, reps: 3 }, { kg: 315 * lb, reps: 3, failed: true }]);
+});
+
 test("AI estimates each athlete's burn from the weight on the session's day, and it saves as typed", async ({ page }) => {
   await page.evaluate(async () => {
     const { settings, revision } = await fetch("/api/settings").then(r => r.json());
