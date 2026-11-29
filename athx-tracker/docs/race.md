@@ -105,12 +105,18 @@ today and the six before it as the Sessions box counts them, against twice a wee
 (`weekDays`). It counts days, not sessions, so two sessions at it on one day count
 once; what counts as doing it, and whose it is, Together included, is the same as
 for the last time.
-Two dots under the pill fill in the athlete's colour, one for each day, and the
-count beside them carries a third day and more. The SkiErg and MetCon X's other
-stations are not counted.
+Under the pill, the last 7 days are a strip (`weekStrip`), oldest first and today
+last, a dot over each day's initial: filled in the athlete's colour on a day it was
+done, a ring on a day it was not. Today's initial is the dark one. The count beside
+it is the days, against twice. Hover names the days, "Saturday and Monday" (inside
+7 days a weekday is only ever one day), and a screen reader reads them out. Two dots
+that filled for each day used to stand there, which said how often but not when, so
+three squats on three days in a row looked the same as three spread over the week.
+The SkiErg and MetCon X's other stations are not counted.
 
 The phone holds only the recent slice, so the server works the last times and the
 week's days out over the whole journal (`journalSummary`). The phone still answers
 for the days it holds whole, so a session saved or deleted on it shows at once
 (`seenTable`, `weekTable`). Without the server's answer, a week that reaches past
-the slice shows the phone's count with a "+", as at least that many.
+the slice shows the phone's count with a "+", as at least that many, and the days
+it cannot vouch for are faint on the strip rather than rings.

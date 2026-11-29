@@ -120,12 +120,19 @@ test("every race workout is in order, with each of your loads and when you last 
   // The lifts, the run and the rows count the last 7 days against twice; the rest do not.
   await expect(week(page, /^Shoulder to overhead/, "gators")).toHaveAttribute("data-twice", "met");
   await expect(week(page, /^Shoulder to overhead/, "gators")).toHaveText(/2×/);
-  await expect(week(page, /^Shoulder to overhead/, "gators")).toContainText("Done on 2 of the last 7 days");
+  await expect(week(page, /^Shoulder to overhead/, "gators")).toContainText(
+    "Done on 2 of the last 7 days: Saturday and Monday",
+  );
+  // The strip marks which days, oldest first and today last.
+  await expect(week(page, /^Shoulder to overhead/, "gators")).toHaveAttribute("data-days", "2026-10-24 2026-10-26");
+  await expect(week(page, /^Shoulder to overhead/, "gators").locator("[data-state]")).toHaveCount(7);
+  await expect(week(page, /^Shoulder to overhead/, "gators").locator('[data-state="done"]')).toHaveCount(2);
   await expect(week(page, /^Back squat/, "hippos")).toHaveAttribute("data-week", "0");
   await expect(week(page, /^Back squat/, "hippos")).toContainText("Not done in the last 7 days");
   // Today's run and Together's yesterday make two for Hippos; Together's alone is one for Gators.
   await expect(week(page, /^Run/, "hippos")).toHaveAttribute("data-twice", "met");
   await expect(week(page, /^Run/, "hippos")).toHaveText(/2×/);
+  await expect(week(page, /^Run/, "hippos")).toContainText("yesterday and today");
   await expect(week(page, /^Run/, "gators")).toHaveAttribute("data-twice", "short");
   await expect(week(page, /^Run/, "gators")).toHaveText(/1×/);
   await expect(week(page, /^Opening row/, "gators")).toHaveAttribute("data-week", "1");
