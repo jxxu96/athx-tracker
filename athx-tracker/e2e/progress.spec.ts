@@ -174,12 +174,15 @@ test("a best carried down from fewer reps is marked apart from one lifted", asyn
 
   const squat = page.getByRole("group", { name: "Hippos back squat" });
   const best = squat.locator('[data-progress-mark="best"]');
-  await expect(squat.getByRole("term").nth(2)).toContainText("Est. best");
+  const lifted = squat.locator('[data-progress-mark="lifted"]');
+  // The double actually lifted stands beside the estimate, each in its own column.
+  await expect(squat.getByRole("term")).toHaveText(["Start", "Latest", "Best", /Est\. best/, "Target"]);
   await expect(squat.getByText("Estimated best")).toHaveClass(/sr-only/);
-  await expect(squat.getByRole("definition")).toContainText(["199.3 lb", "205 lb × 1"]);
+  await expect(squat.getByRole("definition")).toContainText(["185 lb", "185 lb × 2", "199.3 lb", "205 lb × 1"]);
   await expect(best).toHaveAttribute("data-estimated", "true");
   // A ring with a dot in the middle, not the hatched ring.
   expect(await best.evaluate((node) => getComputedStyle(node).backgroundImage)).toContain("radial-gradient");
+  expect(await lifted.evaluate((node) => getComputedStyle(node).backgroundImage)).toContain("linear-gradient");
 
   // A heavier double is the best now, and it was lifted.
   await logLifts(page, [
@@ -187,9 +190,10 @@ test("a best carried down from fewer reps is marked apart from one lifted", asyn
   ]);
   await page.reload();
   await openProgress(page);
-  await expect(squat.getByRole("term").nth(2)).toHaveText("Best");
+  await expect(squat.getByRole("term")).toHaveText(["Start", "Latest", "Best", "Target"]);
   await expect(squat.getByRole("definition")).toContainText(["200 lb", "200 lb × 2"]);
   await expect(best).not.toHaveAttribute("data-estimated");
+  await expect(lifted).toHaveCount(0);
   expect(await best.evaluate((node) => getComputedStyle(node).backgroundImage)).toContain("linear-gradient");
 });
 

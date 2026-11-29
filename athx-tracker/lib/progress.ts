@@ -55,6 +55,12 @@ export type RepMaxProgress = {
   latest: EstimatedMax | null;
   /** The most it has shown, from the first day it got there. */
   best: EstimatedMax | null;
+  /**
+   * The most a set of at least the rep max's reps has shown, from the first
+   * day it got there: what was lifted, which Progress sets beside a best
+   * carried down from fewer reps. Older summaries omit it.
+   */
+  lifted?: EstimatedMax | null;
 };
 
 export type LiftProgress = RepMaxProgress & {
@@ -132,17 +138,19 @@ export function liftVolume(lift: Pick<Lift, "kg" | "sets" | "reps" | "detail">) 
 
 /**
  * The most any of a lift's sets shows for a rep max, on the race estimate's
- * rule, from the reps each one made.
+ * rule, from the reps each one made. Lifted, only sets that made at least
+ * the rep max count, so nothing is carried down.
  */
 export function estimatedMax(
   lift: Pick<Lift, "kg" | "sets" | "reps" | "detail">,
   day: string,
   target: number,
+  lifted = false,
 ): EstimatedMax | null {
   let best: EstimatedMax | null = null;
   for (const set of setsOf(lift)) {
     const reps = madeReps(set);
-    if (!(set.kg > 0) || !(reps >= 1)) continue;
+    if (!(set.kg > 0) || !(reps >= 1) || (lifted && reps < target)) continue;
     const kg = repMax(set.kg, reps, target);
     if (!best || kg > best.kg || (kg === best.kg && reps > best.reps)) best = { kg, day, setKg: set.kg, reps };
   }
@@ -160,12 +168,42 @@ function keepDay(days: Map<string, EstimatedMax>, figure: EstimatedMax | null) {
     days.set(figure.day, figure);
 }
 
-/** First, latest and best of some days' figures, a best going to the first day it was reached. */
-function repMaxProgress(days: Map<string, EstimatedMax> | undefined): RepMaxProgress {
-  const sorted = [...(days?.values() ?? [])].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+/** Each day's figure, and each day's figure from sets that made the rep max. */
+type DayFigures = { all: Map<string, EstimatedMax>; lifted: Map<string, EstimatedMax> };
+
+const dayFigures = (): DayFigures => ({ all: new Map(), lifted: new Map() });
+
+function keepLift(
+  days: DayFigures,
+  lift: Pick<Lift, "kg" | "sets" | "reps" | "detail">,
+  day: string,
+  reps: number,
+) {
+  keepDay(days.all, estimatedMax(lift, day, reps));
+  keepDay(days.lifted, estimatedMax(lift, day, reps, true));
+}
+
+const oldestFirst = (days: Map<string, EstimatedMax>) =>
+  [...days.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+
+/** The highest of some figures, oldest first, going to the first day it was reached. */
+function highest(figures: EstimatedMax[]) {
   let best: EstimatedMax | null = null;
-  for (const figure of sorted) if (!best || figure.kg > best.kg) best = figure;
-  return { start: sorted[0] ?? null, latest: sorted[sorted.length - 1] ?? null, best };
+  for (const figure of figures) if (!best || figure.kg > best.kg) best = figure;
+  return best;
+}
+
+/**
+ * First, latest and best of some days' figures, a best going to the first day
+ * it was reached, and the best of the sets that made the rep max. A best that
+ * was lifted stands over one worked out to the same figure.
+ */
+function repMaxProgress(days: DayFigures | undefined): RepMaxProgress {
+  const sorted = days ? oldestFirst(days.all) : [];
+  const lifted = days ? highest(oldestFirst(days.lifted)) : null;
+  let best = highest(sorted);
+  if (best && lifted && lifted.kg >= best.kg) best = lifted;
+  return { start: sorted[0] ?? null, latest: sorted[sorted.length - 1] ?? null, best, lifted };
 }
 
 /**
@@ -181,7 +219,7 @@ export function liftProgress(
   targets: LiftTargets,
   today?: string,
 ): LiftProgress[] {
-  const days = new Map<ProgressLift, Map<string, EstimatedMax>>();
+  const days = new Map<ProgressLift, DayFigures>();
   const sessions = new Map<ProgressLift, number>();
   const firstWeek = today ? addDays(weekStart(today), -7 * (VOLUME_WEEKS - 1)) : "";
   const volume = new Map<ProgressLift, number[]>();
@@ -200,8 +238,8 @@ export function liftProgress(
         weeks[week] += liftVolume(lift);
         volume.set(key, weeks);
       }
-      const byDay = days.get(key) ?? new Map<string, EstimatedMax>();
-      keepDay(byDay, estimatedMax(lift, record.day, liftReps(key)));
+      const byDay = days.get(key) ?? dayFigures();
+      keepLift(byDay, lift, record.day, liftReps(key));
       days.set(key, byDay);
     }
     for (const key of logged) sessions.set(key, (sessions.get(key) ?? 0) + 1);
@@ -214,7 +252,7 @@ export function liftProgress(
     sessions: sessions.get(key) ?? 0,
     target: targets[key] ?? 0,
     weeks: today ? volume.get(key) ?? Array.from({ length: VOLUME_WEEKS }, () => 0) : [],
-    history: weeklyBests(days.get(key)?.values() ?? []),
+    history: weeklyBests(days.get(key)?.all.values() ?? []),
   }));
 }
 
@@ -227,16 +265,16 @@ export type StrengthProgress = Record<StrengthLift, RepMaxProgress>;
  * best is the race estimate's figure for the athlete.
  */
 export function strengthProgress(records: RecordItem[], athlete: ProgressAthlete): StrengthProgress {
-  const days: Record<StrengthLift, Map<string, EstimatedMax>> = {
-    overhead: new Map(),
-    squat: new Map(),
-    deadlift: new Map(),
+  const days: Record<StrengthLift, DayFigures> = {
+    overhead: dayFigures(),
+    squat: dayFigures(),
+    deadlift: dayFigures(),
   };
   for (const record of records) {
     if (record.kind !== "workout" || record.athlete !== athlete) continue;
     for (const lift of record.lifts) {
       const key = strengthLift(lift.name);
-      if (key) keepDay(days[key], estimatedMax(lift, record.day, STRENGTH_2027.reps[key]));
+      if (key) keepLift(days[key], lift, record.day, STRENGTH_2027.reps[key]);
     }
   }
   return {
@@ -252,6 +290,11 @@ export type LiftTotal = {
   best: number | null;
   /** The best rests on at least one window's figure carried down from fewer reps. */
   bestCarried: boolean;
+  /**
+   * Each window's lifted best added, set beside a best that rests on one
+   * carried down. Null until all three windows have one.
+   */
+  lifted: number | null;
   /** Kilograms. Null until all three windows have a target. */
   target: number | null;
 };
@@ -283,6 +326,7 @@ export function liftTotal(
     best,
     bestCarried: best !== null
       && STRENGTH_LIFTS.some(({ key }) => carriedDown(windows[key].best, STRENGTH_2027.reps[key])),
+    lifted: sum((key) => windows[key].lifted?.kg),
     target: sum((key) => goals[key]),
   };
 }
@@ -315,7 +359,16 @@ export function toGo(lift: { best: { kg: number } | null; target: number }, unit
   return shownGap(lift.best.kg, lift.target, unit);
 }
 
-export type ProgressMark = "start" | "latest" | "best" | "target";
+/** Lifted is the best done at the rep max, drawn only beside a best that was worked out. */
+export type ProgressMark = "start" | "latest" | "lifted" | "best" | "target";
+
+/**
+ * The figures under the bar, left to right. The lifted best gets a column
+ * only when the best beside it was carried down from fewer reps; otherwise
+ * the two are the same set.
+ */
+export const progressColumns = (lifted: boolean): ProgressMark[] =>
+  lifted ? ["start", "latest", "lifted", "best", "target"] : ["start", "latest", "best", "target"];
 
 /** Round steps a scale can count in: 1, 2, 2.5 and 5 of each power of ten. */
 const STEPS = [1, 2, 2.5, 5, 10];
@@ -358,12 +411,16 @@ export type ProgressBar = {
  * there is nothing to place.
  */
 export function progressMarks(
-  lift: { [key in Exclude<ProgressMark, "target">]: { kg: number } | null } & { target: number },
+  lift: { [key in Exclude<ProgressMark, "target" | "lifted">]: { kg: number } | null } & {
+    target: number;
+    lifted?: { kg: number } | null;
+  },
   unit: WeightUnit,
 ): ProgressBar | null {
   const marks: { key: ProgressMark; kg: number }[] = [];
   if (lift.start && lift.start.kg > 0) marks.push({ key: "start", kg: lift.start.kg });
   if (lift.latest && lift.latest.kg > 0) marks.push({ key: "latest", kg: lift.latest.kg });
+  if (lift.lifted && lift.lifted.kg > 0) marks.push({ key: "lifted", kg: lift.lifted.kg });
   if (lift.best && lift.best.kg > 0) marks.push({ key: "best", kg: lift.best.kg });
   if (lift.target > 0) marks.push({ key: "target", kg: lift.target });
   if (!marks.length) return null;
