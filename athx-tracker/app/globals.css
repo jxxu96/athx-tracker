@@ -212,6 +212,25 @@ body {
 }
 
 /*
+ * iOS draws a date input as a native control that ignores the width and
+ * height it is given, so in a two-column row it spilled over the field
+ * beside it. Without the native appearance it takes the box's size like any
+ * other input, and the value sits left like the text inputs. Scoped to iOS
+ * WebKit, the only engine with -webkit-touch-callout; desktop browsers
+ * already size the control.
+ */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input[type="date"]::-webkit-date-and-time-value {
+    margin: 0;
+    text-align: left;
+  }
+}
+
+/*
  * Who a meal or session is for, drawn as the box outline. One athlete is a
  * solid ring. Both is split down the middle, Hippos on the left and Gators
  * on the right, the same order as the two columns. The ring is a background
