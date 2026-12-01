@@ -68,7 +68,7 @@ test("two numbers joined by x are reps x weight, and three are sets x reps x wei
 test("a pair past 30 reps reads the other way, and a description keeps the order it shows", () => {
   assert.ok(WORKOUT_INSTRUCTIONS.includes("two numbers never read as more than 30 reps when the other order gives 30 or fewer: 70x4 is 1 set of 4 reps at 70"));
   assert.ok(WORKOUT_INSTRUCTIONS.includes("a description keeps one order"));
-  assert.ok(WORKOUT_INSTRUCTIONS.includes("20x10 is 1 set of 10 reps at 20 kg"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("20x10 is 1 set of 10 reps at 20, each in the unit a weight without one takes"));
   assert.equal(WORKOUT_INSTRUCTIONS.includes("whatever their size"), false);
 });
 
