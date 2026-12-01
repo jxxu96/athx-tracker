@@ -91,7 +91,11 @@ They return editable workout fields instead of meal macros. Numbers joined by x
 read by position: two are reps x weight (`5x165` is one set of 5 reps at 165)
 and three are sets x reps x weight (`3x5x135`). A weight given apart from the x
 (`1 x 2 at 185 lb`) makes the pair sets x reps, and a weight unit marks its
-number as the weight wherever it sits (`60 kg x 8`). All returned
+number as the weight wherever it sits (`60 kg x 8`). A pair never reads as
+more than 30 reps when the other order gives 30 or fewer (`70x4` is 4 reps at
+70), and once a unit or that limit shows a description writes weight x reps,
+its other pairs read that way too. A unit stated for the session (`all kg`)
+replaces `weightUnit` for weights without one. All returned
 weights are kg, and unreported numbers are null. Each athlete's side of a lift has a `detail` list: every set in order when
 the sets differed, empty when they were all the same. A request may add
 `bodyweightKg`, each selected athlete's weight in kg on the session's day (`{}`
