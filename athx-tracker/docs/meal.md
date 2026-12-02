@@ -55,7 +55,15 @@
   since a dish in pinyin, English or Chinese shares no words with itself. An
   estimator weighed at 0 gives the list only when no other gave one. The list is shared out so the items
   add up to the figures already on the meal (`breakdown` in
-  `lib/meal-items.ts`). Items saved with the meal open as they were saved, and
+  `lib/meal-items.ts`). A blend holds every estimator's working in the
+  assumptions' 3,000 characters, so each is cut to fit with every item's line
+  and figures kept: an item keeps what it said while the lines after it still
+  fit, and what comes after the items goes first (`shortenWorking` in
+  `lib/estimate-blend.ts`, and the estimator's own in `estimator/settle.mjs`).
+  A working cut short that lost items gives no list: it ends in "…" and its
+  items come to less than its estimator's own calories by more than 5%, and
+  sharing the meal over the items left would load the rest of the meal onto
+  them. Items saved with the meal open as they were saved, and
   a meal with no figures yet opens into blank items where it was written as
   several, to type in, a heading left out. Each item has a name, its grams, and its own figures:
   a weighed item has a slider, and moving it or typing grams scales that
@@ -93,7 +101,8 @@
   again. The phone first cuts the description where it was written as
   dishes: at line breaks and bullets, and at commas and periods, including a
   Chinese comma, an enumeration comma, or a Chinese period, and a semicolon.
-  A decimal point stays in the name. "with" is not a new dish,
+  A decimal point stays in the name, and so does a title's period, as in
+  "Mr. Donut", "Dr. Pepper" or "St. Louis ribs". "with" is not a new dish,
   and neither is "and", "plus", "+", "&" or "/", so "beef with broccoli" and
   "bean sprouts + chives" stay one dish, and a size or a change, such as
   "12 inch" or "no cheese", stays with its dish (`splitDishText` in

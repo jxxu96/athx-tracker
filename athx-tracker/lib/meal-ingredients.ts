@@ -75,15 +75,22 @@ function ingredientRows(assumptions: string) {
 }
 
 /**
- * Each estimator's own working, with the share of the average it had. A
- * blended estimate lists every one under its summary line; anything else is
- * one estimate, which is all of it.
+ * Each estimator's own working, with the share of the average it had and
+ * the calories it gave, which its items are meant to add up to. A blended
+ * estimate lists every one under its summary line; anything else is one
+ * estimate, which is all of it.
  */
-export function providerSections(assumptions: string): { assumptions: string; weight: number }[] {
+export function providerSections(assumptions: string): { assumptions: string; weight: number; total?: number }[] {
   const sections = assumptions.split(PROVIDER_BREAKDOWN);
   const shares = [...sections[0].matchAll(/(?:Codex|Claude|Grok) (\d+)%/g)];
+  const totals = [...assumptions.matchAll(new RegExp(PROVIDER_BREAKDOWN, "gm"))]
+    .map((head) => readFigures(/\[([^\]\n]+)\]/.exec(head[0])?.[1] ?? "")?.calories);
   return sections.length > 1 && shares.length === sections.length - 1
-    ? sections.slice(1).map((text, index) => ({ assumptions: text, weight: Number(shares[index][1]) }))
+    ? sections.slice(1).map((text, index) => ({
+      assumptions: text,
+      weight: Number(shares[index][1]),
+      ...(totals[index] === undefined ? {} : { total: totals[index] }),
+    }))
     : [{ assumptions, weight: 1 }];
 }
 

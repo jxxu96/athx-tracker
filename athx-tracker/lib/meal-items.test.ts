@@ -237,6 +237,82 @@ test("a blended meal's working gives each estimator's items with its share", () 
   assert.deepEqual(breakdown(sources, totals(500, 46, 60, 6)).map((seed) => seed.macros!.calories), [300, 200]);
 });
 
+// A hotel breakfast as three estimators wrote it, every item with a long working.
+const said = (item: string) =>
+  `${item}\n${"Judged from the photo against a standard hotel portion and a published reference. ".repeat(4).trim()}`;
+const HOTEL = {
+  codex: { calories: 1039, protein: 44, carbs: 108, fat: 49, fiber: 6, confidence: "low", items: [
+    "Mister Donut Pon De Ring, 2 doughnuts [436 kcal, 2.4P, 53C, 24F, 1 fiber]",
+    "Braised beef brisket with white rice, 110 g brisket and 130 g rice [420 kcal, 32P, 41C, 15F, 1 fiber]",
+    "Miso soup, 1 bowl [40 kcal, 3P, 4C, 1F, 1 fiber]",
+    "Half the side dishes [143 kcal, 6.6P, 10C, 9F, 3 fiber]",
+  ] },
+  claude: { calories: 1265, protein: 61, carbs: 113, fat: 63, fiber: 7, confidence: "medium", items: [
+    "Mr. Donut Pon de Ring x2 [436 kcal, 2.4P, 53C, 24F]",
+    "Braised beef brisket, 120 g [380 kcal, 35P, 5C, 25F]",
+    "White rice, 160 g [210 kcal, 4P, 46C, 0F, 1 fiber]",
+    "Miso soup [45 kcal, 3P, 4C, 2F, 1 fiber]",
+    "Half the sides [194 kcal, 16.6P, 5C, 12F, 5 fiber]",
+  ] },
+  grok: { calories: 1112, protein: 47, carbs: 112, fat: 52, fiber: 3, confidence: "medium", items: [
+    "Mister Donut Pon de Ring, 2 pieces [436 kcal, 2.4P, 53C, 24F]",
+    "White rice, 156 g [203 kcal, 4.2P, 43.9C, 0.4F, 0.6 fiber]",
+    "Beef brisket, 120 g [330 kcal, 30P, 6C, 21F]",
+    "Clear soup [40 kcal, 3P, 4C, 1F]",
+    "Half the sides [103 kcal, 7.4P, 5C, 5.6F, 2.4 fiber]",
+  ] },
+} as const;
+const HOTEL_TEXT = "Hotel breakfast: 2 Mr. Donut Pon de Ring, beef brisket with rice, soup and half the sides";
+const HOTEL_TOTALS = totals(1160.7, 52.2, 111.3, 56, 5.3);
+
+test("a blend cut short that lost items is no breakdown, rather than the meal shared over the items it kept", () => {
+  // As blends were saved before: each working cut at the last blank line that
+  // fit, which kept the first item or two of four or five.
+  const head = "Weighted average of Codex 25%, Claude 44% and Grok 31%, Codex low confidence, Claude medium confidence, Grok medium confidence, a high answer counting double its weight and a low one half. A 0 is left out of that figure's average.";
+  const section = (provider: keyof typeof HOTEL, kept: number) => {
+    const { calories, protein, carbs, fat, fiber, items } = HOTEL[provider];
+    const name = provider[0].toUpperCase() + provider.slice(1);
+    const working = items.map(said);
+    const text = kept < items.length ? `${working.slice(0, kept).join("\n\n")}…` : working.join("\n\n");
+    return `From ${name} [${calories} kcal, ${protein}P, ${carbs}C, ${fat}F, ${fiber} fiber]:\n${text}`;
+  };
+  const cut = [head, section("codex", 2), section("claude", 1), section("grok", 2)].join("\n\n");
+  // Before, Grok's donut and rice took the whole 1,160.7 kcal: 792 and 368.7.
+  assert.deepEqual(breakdown(assumptionSources(cut), HOTEL_TOTALS, HOTEL_TEXT), []);
+  // A list that is whole still leads, and one cut short that lost items is not averaged into it.
+  const whole = [head, section("codex", 2), section("claude", 5), section("grok", 2)].join("\n\n");
+  assert.deepEqual(
+    breakdown(assumptionSources(whole), HOTEL_TOTALS, HOTEL_TEXT).map((seed) => seed.label),
+    HOTEL.claude.items.map((item) => item.slice(0, item.indexOf(" ["))),
+  );
+  // Cut short of only what came after its items, a working still adds up and still counts.
+  const pair = "Weighted average of Codex 45% and Grok 55%, each medium confidence. A 0 is left out of that figure's average.";
+  const notes = `${section("codex", 4)}\n\nAssumed the hotel's standard portions…`;
+  assert.deepEqual(
+    breakdown(assumptionSources([pair, notes, section("grok", 2)].join("\n\n")), HOTEL_TOTALS, HOTEL_TEXT)
+      .map((seed) => seed.macros!.calories),
+    [487.1, 469.2, 44.7, 159.7],
+  );
+});
+
+test("a blend keeps every estimator's items when it cuts their workings to fit", () => {
+  const blend = blendEstimates((["codex", "claude", "grok"] as const).map((provider) => {
+    const { items, ...figures } = HOTEL[provider];
+    return {
+      provider,
+      estimate: { name: "Hotel breakfast", ...figures, alcohol: 0, assumptions: `${items.map(said).join("\n\n")}\n\nNo drinks seen.` },
+    };
+  }))!;
+  const text = blend.estimate.assumptions;
+  assert.ok(text.length <= 3000);
+  for (const { items } of Object.values(HOTEL)) for (const item of items) assert.ok(text.includes(item), item);
+  const sources = assumptionSources(text);
+  assert.deepEqual(sources.map((source) => [source.weight, source.total]), [[25, 1039], [44, 1265], [31, 1112]]);
+  const seeds = breakdown(sources, HOTEL_TOTALS, HOTEL_TEXT);
+  // Codex's four are nearest the three foods written, scaled from its 1,039 kcal to the meal's.
+  assert.deepEqual(seeds.map((seed) => seed.macros!.calories), [487.1, 469.2, 44.7, 159.7]);
+});
+
 test("a changed item list is written first, replaces the last one, and is what opening the items reads", () => {
   const items = [
     { name: "Chicken breast", grams: 200, nutrition: { grams: 200, macros: totals(330.7, 62.7, 0, 6.7) } },

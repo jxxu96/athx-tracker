@@ -34,8 +34,13 @@ const DETAIL = new RegExp(
 );
 
 const LIST_MARK = /^\s*(?:[-*•·▪◦‣]|\d+[.)])\s+/;
-/** A comma, a Chinese comma, an enumeration comma, a period, a Chinese period, a semicolon, or a bar. A decimal point stays put. "and" right after a comma or a period belongs to that mark. */
-const LINE_BETWEEN = /\s*[;；|｜]\s*|\s*[,，、]\s*(?:(?:and|plus|&)\s+)?|\s*(?<!\d)[.。．](?!\d)\s*(?:(?:and|plus|&)\s+)?/iu;
+/**
+ * A period that ends a word and not a sentence: a decimal point, or a title
+ * in a name, "Mr. Donut", "Dr. Pepper", "St. Louis ribs".
+ */
+const NOT_A_STOP = String.raw`(?<!\d|\b(?:mr|mrs|ms|dr|st|mt|jr|sr)(?=\.))[.。．](?!\d)`;
+/** A comma, a Chinese comma, an enumeration comma, a period, a Chinese period, a semicolon, or a bar. A decimal point or a title's period stays put. "and" right after a comma or a period belongs to that mark. */
+const LINE_BETWEEN = new RegExp(String.raw`\s*[;；|｜]\s*|\s*[,，、]\s*(?:(?:and|plus|&)\s+)?|\s*${NOT_A_STOP}\s*(?:(?:and|plus|&)\s+)?`, "iu");
 /** A comma that is part of the name, not a new dish: "bacon, egg and cheese". */
 const COMMA_IN_THE_NAME = /(?:bacon|sausage|ham), egg and cheese/gi;
 
@@ -190,7 +195,7 @@ function blanked(text: string) {
  * that cuts a line into dishes. An "and" after the mark is left on the part,
  * so taking the part takes it too.
  */
-const PART_BETWEEN = /\r?\n|\s*[;；|｜,，、]\s*|\s*(?<!\d)[.。．](?!\d)\s*/gu;
+const PART_BETWEEN = new RegExp(String.raw`\r?\n|\s*[;；|｜,，、]\s*|\s*${NOT_A_STOP}\s*`, "giu");
 /** What a part can start with that is not part of it: a list mark, an "and", a stray mark. */
 const PART_LEAD = /^\s*(?:(?:[-*•·▪◦‣]|\d+[.)])\s+)?(?:(?:and|plus|&)\s+)*(?:[\s,;:+&/-]|\.(?!\d))*/i;
 
