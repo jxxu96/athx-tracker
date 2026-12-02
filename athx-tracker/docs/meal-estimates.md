@@ -94,7 +94,15 @@ answer, and the notice says it may be older than the app.
 
 A meal saved to be estimated in the background sends its photos first, to
 `/api/queued-photos`, under an id the phone makes and with the ids its
-records will be saved under; the meal's `photoSet` is that id. They wait in their own table, `queued_photos`, not in the meal's
+records will be saved under; the meal's `photoSet` is that id. The photos
+and the meal are kept on the phone before either is sent, the photos in
+IndexedDB since browser storage would not hold them, so an upload cut off,
+as when a phone puts the page away on a swipe to another app, or one with no
+connection, waits like any other save (see [Without a connection](offline.md))
+and the meal is shown as saved. The meal is never sent ahead of its photos.
+Photos the server turns down save nothing and stay on the form. A phone that
+will not keep them sends them at once, and saves nothing without a
+connection (`lib/photo-outbox.ts`). They wait in their own table, `queued_photos`, not in the meal's
 record, which every phone fetches and every backup copies. The worker sends
 them with the meal's words, or with "The meal in the attached photos." when
 there are none, and keeps the answer only from an estimator that says it

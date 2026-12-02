@@ -4,9 +4,11 @@ import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } fro
 import { Camera, ClipboardPaste, File as FileIcon, X } from "lucide-react";
 import { ApplePhotosMark, GooglePhotosMark } from "@/components/meal/photo-icons";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { api, newId } from "@/lib/client";
+import { newId } from "@/lib/client";
 import { shrink } from "@/components/meal/photo-shrink";
 import { PHOTO_LIMIT, type MealPhoto } from "@/lib/meal-photos";
+import { changeOutbox, enqueuePhotos } from "@/lib/outbox";
+import { keepPhotos, postPhotos } from "@/lib/photo-outbox";
 import { picturesIn } from "@/lib/pasted-photos";
 import { goesThroughIosMenu } from "@/lib/photo-pickers";
 import { cn } from "@/lib/utils";
@@ -176,24 +178,19 @@ function pastedFiles(clipboard: DataTransfer) {
     .filter((file): file is File => file !== null);
 }
 
-/** An upload of six photos on a slow phone connection, and no longer. */
-const SEND_TIMEOUT_MS = 60_000;
-
 /**
- * Sends a meal's photos ahead of it when it is saved to be estimated in the
- * background, with the ids of the records that will point to them, and gives
- * the id they point to them by. The server keeps them until each of those
- * records has arrived and been estimated. Unlike the meal, they cannot wait
- * on the phone for a connection: storage there would not hold them, so this
- * fails without one.
+ * A meal's photos for its background estimate, under an id of their own and
+ * with the ids of the records that will point to them; gives that id. They
+ * are kept on this phone and listed to go ahead of those records, which
+ * saving them sends (`lib/photo-outbox.ts`), so an upload cut off, as by
+ * swiping to another app, is tried again like any save that got no answer.
+ * A phone that will not keep them sends them now instead, and without a
+ * connection this fails.
  */
 export async function sendForLater(photos: MealPhoto[], meals: string[]) {
   const id = newId();
-  await api<{ ok: true }>("/api/queued-photos", {
-    method: "POST",
-    body: JSON.stringify({ id, images: photos, meals }),
-    signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(SEND_TIMEOUT_MS) : undefined,
-  });
+  if (await keepPhotos(id, photos)) changeOutbox((entries) => enqueuePhotos(entries, id, meals));
+  else await postPhotos(id, photos, meals);
   return id;
 }
 

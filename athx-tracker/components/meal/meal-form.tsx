@@ -1233,8 +1233,10 @@ export function MealForm({
    * Save now with the description kept, and let the worker fill the macros:
    * the same estimators and the same settling, with nobody waiting on it.
    * Pressed mid-estimate, it takes over from the one on screen. Photos go to
-   * the server first and the meal points to them; without a connection
-   * nothing is saved, since they cannot wait on the phone as the meal can.
+   * the server first and the meal points to them; both are kept on the phone
+   * before either is sent, so swiping away mid-upload leaves them to send
+   * when the app comes back. A phone that will not keep photos sends them at
+   * once, and without a connection saves nothing.
    * A queued meal opened again keeps the photos it was saved with, unless
    * photos are added in their place.
    */
@@ -1245,6 +1247,8 @@ export function MealForm({
       setError("Describe the meal or add a photo first, so it can be estimated in the background.");
       return;
     }
+    // A try after one that failed does not show that failure while it runs.
+    setError("");
     setSaving(true);
     try {
       let photoSet = images.length ? undefined : heldPhotos;
@@ -1261,7 +1265,7 @@ export function MealForm({
           return;
         }
       }
-      // Only once the photos are in, so an estimate running is not lost to a failed send.
+      // Only once the photos are kept or sent, so an estimate running is not lost to a failed send.
       stopper.current?.abort();
       await saveDraft({
         ...queuedDraft(text),
