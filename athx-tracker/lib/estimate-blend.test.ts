@@ -7,6 +7,7 @@ import {
   defaultIncluded,
   parseWeights,
   readWeights,
+  shortenWorking,
   writeWeights,
   type BlendAnswer,
   type EstimateWeights,
@@ -146,4 +147,32 @@ test("custom weights replace the built-in ones, and a stored weight that is not 
   assert.deepEqual(readWeights(storage), { codex: 50, claude: 30, grok: 20 });
   stored.set([...stored.keys()][0], "{");
   assert.deepEqual(readWeights(storage), DEFAULT_WEIGHTS);
+});
+
+test("a working cut to fit keeps every item's line, and the estimator cuts it the same way", async () => {
+  // Not a literal specifier, for the reason validation.test.ts gives.
+  const estimatorModule = "../../estimator/settle.mjs";
+  const estimator = (await import(estimatorModule)) as { shortenWorking: typeof shortenWorking };
+  const working = [
+    "Rice, 200 g [260 kcal, 5P, 56C, 1F]\nUSDA cooked white rice, judged from the bowl.",
+    "Chicken thigh, 150 g [300 kcal, 36P, 0C, 17F]\nSkin on, pan fried in a little oil.",
+    "Broccoli [30 kcal, 3P, 6C, 0F, 3 fiber]",
+    "No sauce seen.",
+  ].join("\n\n");
+  const cuts: [number, string][] = [
+    [working.length, working],
+    // An item keeps what it said while every later item's line still fits.
+    [170, "Rice, 200 g [260 kcal, 5P, 56C, 1F]\nUSDA cooked white rice, judged from the bowl.\n\nChicken thigh, 150 g [300 kcal, 36P, 0C, 17F]\n\nBroccoli [30 kcal, 3P, 6C, 0F, 3 fiber]…"],
+    // What is not an item stays while it fits.
+    [150, "Rice, 200 g [260 kcal, 5P, 56C, 1F]\n\nChicken thigh, 150 g [300 kcal, 36P, 0C, 17F]\n\nBroccoli [30 kcal, 3P, 6C, 0F, 3 fiber]\n\nNo sauce seen.…"],
+    [124, "Rice, 200 g [260 kcal, 5P, 56C, 1F]\n\nChicken thigh, 150 g [300 kcal, 36P, 0C, 17F]\n\nBroccoli [30 kcal, 3P, 6C, 0F, 3 fiber]…"],
+    // Not even every item's line fits: whole paragraphs first, as before.
+    [123, "Rice, 200 g [260 kcal, 5P, 56C, 1F]\nUSDA cooked white rice, judged from the bowl.…"],
+    [0, ""],
+  ];
+  for (const [max, cut] of cuts) {
+    assert.equal(shortenWorking(working, max), cut, String(max));
+    assert.ok(cut.length <= Math.max(max, 0));
+    assert.equal(estimator.shortenWorking(working, max), cut, `estimator ${max}`);
+  }
 });

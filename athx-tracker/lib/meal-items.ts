@@ -275,18 +275,39 @@ export function fitItems(portions: readonly Figures[], totals: Figures): Figures
 }
 
 /**
+ * Whether a working was cut short to fit and lost items doing it: it ends in
+ * "…" and its items come to less than the calories they were meant to add
+ * up to, by more than rounding and ITEM_GAP_SHARE. A cut that only took
+ * what the items said, or what came after them, leaves them adding up.
+ */
+function lostItems(text: string, rows: readonly Row[], total: number) {
+  if (!text.trimEnd().endsWith("…")) return false;
+  const sum = rows.reduce((tenths, row) => tenths + Math.round(row.macros.calories * 10), 0);
+  const whole = Math.round(total * 10);
+  return whole - sum > Math.max((rows.length + 1) * 5, whole * ITEM_GAP_SHARE);
+}
+
+/**
  * The items an estimate's working breaks the meal into, shared out to add up
  * to the totals. Fewer than two is not a breakdown, and more than a meal can
- * keep is not one either. The description, when given, is what was written,
- * which a list that follows it is preferred for.
+ * keep is not one either. A working cut short that lost items is not one,
+ * since the meal it leaves out would be shared over the items it kept: each
+ * is held to its own estimator's calories, given as total, or else to the
+ * totals. The description, when given, is what was written, which a list
+ * that follows it is preferred for.
  */
 export function breakdown(
-  sources: readonly { assumptions: string; weight: number }[],
+  sources: readonly { assumptions: string; weight: number; total?: number }[],
   totals: Figures,
   description = "",
 ): ItemSeed[] {
   const rows = blendRows(
-    sources.map((source) => ({ rows: itemBlocks(source.assumptions), weight: source.weight })),
+    sources.flatMap((source) => {
+      const rows = itemBlocks(source.assumptions);
+      return lostItems(source.assumptions, rows, source.total ?? totals.calories)
+        ? []
+        : [{ rows, weight: source.weight }];
+    }),
     listedCount(description),
   );
   if (rows.length < 2 || rows.length > MEAL_TEMPLATE_ITEMS) return [];

@@ -10,6 +10,10 @@ const cases: [string, string[]][] = [
   ["pizza. salad. and wine", ["pizza", "salad", "wine"]],
   ["番茄炒蛋。宫保鸡丁．米饭", ["番茄炒蛋", "宫保鸡丁", "米饭"]],
   ["8.5 oz steak. salad", ["8.5 oz steak", "salad"]],
+  // A title's period is part of a name, "Mr. Donut"; a period after a word that only ends in one is not.
+  ["2 Mr. Donut Pon de Ring, beef brisket with rice", ["2 Mr. Donut Pon de Ring", "beef brisket with rice"]],
+  ["Dr. Pepper. St. Louis ribs", ["Dr. Pepper", "St. Louis ribs"]],
+  ["toast. eggs", ["toast", "eggs"]],
   ["Margherita pizza. 12 inch", ["Margherita pizza, 12 inch"]],
   ["番茄炒蛋、宫保鸡丁，米饭", ["番茄炒蛋", "宫保鸡丁", "米饭"]],
   ["kung pao chicken\nmapo tofu", ["kung pao chicken", "mapo tofu"]],

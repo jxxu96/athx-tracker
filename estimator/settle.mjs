@@ -105,11 +105,41 @@ const brackets = ({ calories, protein, carbs, fat, fiber, alcohol }) =>
     ...(alcohol ? [`${Math.round(alcohol)} ethanol`] : []),
   ].join(", ")}]`;
 
-/** Whole items first: cut at the last blank line that fits, else mid-text. */
-function shorten(text, max) {
-  if (text.length <= max) return text;
-  const cut = text.lastIndexOf("\n\n", max - 1);
-  return `${(cut > 0 ? text.slice(0, cut) : text.slice(0, max - 1)).trimEnd()}…`;
+/** An item's own line as the estimator writes it, up to its figures: "Rice, 150 g cooked [195 kcal, 4P, 42C, 0F]". */
+const ITEM_HEAD = /^[^[\n]+\[[^\]\n]*\bkcal\b[^\]\n]*\]/i;
+
+/**
+ * A working cut to fit, every item's line first, so the items still add up
+ * to its figures: each item keeps its name, portion and figures, an item
+ * keeps the rest of what it said while that leaves room for every item's
+ * line after it, and what is not an item goes once it does not fit. When even
+ * the items' lines do not fit, whole paragraphs first: cut at the last blank
+ * line that fits, else mid-text. Anything cut ends in "…". The app cuts the
+ * same way (shortenWorking in athx-tracker/lib/estimate-blend.ts).
+ */
+export function shortenWorking(text, max) {
+  if (max <= 1 || text.length <= max) return text.slice(0, Math.max(max, 0));
+  const blocks = text.trim().split(/\n\s*\n/).map((block) => block.trim()).filter(Boolean);
+  const heads = blocks.map((block) => ITEM_HEAD.exec(block)?.[0] ?? null);
+  // The room the item lines from each block on still need, a blank line each.
+  const needed = heads.reduceRight((after, head) => [(head ? head.length + 2 : 0) + after[0], ...after], [0]);
+  const budget = max - 1;
+  if (!heads.some(Boolean) || needed[0] - 2 > budget) {
+    const cut = text.lastIndexOf("\n\n", max - 1);
+    return `${(cut > 0 ? text.slice(0, cut) : text.slice(0, max - 1)).trimEnd()}…`;
+  }
+  const kept = [];
+  let used = -2;
+  let whole = true;
+  blocks.forEach((block, index) => {
+    const piece = used + 2 + block.length + needed[index + 1] <= budget ? block : heads[index];
+    if (piece !== block) whole = false;
+    if (piece === null) return;
+    kept.push(piece);
+    used += 2 + piece.length;
+  });
+  const out = kept.join("\n\n");
+  return whole ? out : `${out}…`;
 }
 
 /**
@@ -181,7 +211,7 @@ export function settle(answers) {
         header,
         ...top.map(({ estimate, provider }) => {
           const line = `From ${title(provider)} ${brackets(estimate)}:\n`;
-          return line + shorten(estimate.assumptions, room - line.length);
+          return line + shortenWorking(estimate.assumptions, room - line.length);
         }),
       ].join("\n\n"),
       confidence,
@@ -238,7 +268,7 @@ export function settleDishes(answers) {
         header,
         ...each.map(({ value, provider }) => {
           const line = `From ${title(provider)} ${brackets(value)}:\n`;
-          return line + shorten(value.assumptions, room - line.length);
+          return line + shortenWorking(value.assumptions, room - line.length);
         }),
       ].join("\n\n"),
       confidence: weakest(each.map(({ value }) => value.confidence)),
@@ -261,7 +291,7 @@ export function settleDishes(answers) {
       header,
       ...notes.map(({ estimate, provider }) => {
         const line = `From ${title(provider)}:\n`;
-        return line + shorten(estimate.assumptions, room - line.length);
+        return line + shortenWorking(estimate.assumptions, room - line.length);
       }),
     ].join("\n\n"),
     confidence,
