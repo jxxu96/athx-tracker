@@ -676,20 +676,19 @@ export function Tracker({
     const stored: RecordItem[] = [];
     const bests: NewBest[] = [];
     let reason = "";
+    // Every record whose photos still wait on this phone is kept behind them
+    // before any upload starts, both halves of a meal for both of you
+    // included, so a page put away mid-upload still has them all to send.
+    const behind = batch.filter((record) => photosWaitingFor(outboxSnapshot(), record));
+    const earlier = behind.map((record) =>
+      outboxSnapshot().find((entry) => entry.op === "save" && entry.record.id === record.id));
+    if (behind.length) changeOutbox((entries) => behind.reduce(enqueueSave, entries));
     for (const record of batch) {
       if (!reason) {
-        // Its photos, while they wait on this phone, go first, and the record
-        // waits behind them while they do, so a page put away mid-upload
-        // still has both to send.
-        const photos = photosWaitingFor(outboxSnapshot(), record);
-        const earlier = photos
-          ? outboxSnapshot().find((entry) => entry.op === "save" && entry.record.id === record.id)
-          : undefined;
         try {
-          if (photos) {
-            changeOutbox((entries) => enqueueSave(entries, record));
-            await sendWaitingPhotos(photos);
-          }
+          // Its photos go first, while they wait on this phone.
+          const photos = photosWaitingFor(outboxSnapshot(), record);
+          if (photos) await sendWaitingPhotos(photos);
           // Sequential: the second must not race the first through SQLite.
           const saved = await postRecord(record);
           bests.push(...(saved.newBests ?? []));
@@ -700,8 +699,10 @@ export function Tracker({
           continue;
         } catch (error) {
           if (!retryable(error)) {
-            // The form still holds it, so it does not wait here as well.
-            if (photos) changeOutbox((entries) => withdrawSave(entries, record.id, earlier));
+            // The form still holds what has not landed, so it does not wait here as well.
+            behind.forEach((kept, index) => {
+              if (!stored.includes(kept)) changeOutbox((entries) => withdrawSave(entries, kept.id, earlier[index]));
+            });
             // Whatever did land is kept on screen, so a retry shows what is left.
             if (stored.length) keep(stored);
             throw error;

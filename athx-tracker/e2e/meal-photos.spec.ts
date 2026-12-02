@@ -626,21 +626,24 @@ test("a meal whose photos were still sending when the page went away is sent, ph
   // The upload never answers, and the page is gone before it does.
   await page.route("**/api/queued-photos", () => {});
   await openMeal(page);
-  await loggingFor(page, "Hippos").click();
+  await loggingFor(page, "Both").click();
+  await page.getByRole("button", { name: "Same meal for each of you" }).click();
   await page.getByLabel("Library").setInputFiles({
     name: "plate.jpg", mimeType: "image/jpeg", buffer: await jpeg(page, 640, 480),
   });
   await page.getByLabel("Meal description").fill("Rice bowl from the photo");
   await page.getByRole("button", { name: "Save and estimate in background" }).click();
-  await expect.poll(() => waitingOnPhone(page)).toEqual(["photos", "save"]);
+  // Both halves wait behind the photos, not only the one being sent.
+  await expect.poll(() => waitingOnPhone(page)).toEqual(["photos", "save", "save"]);
 
   await page.unroute("**/api/queued-photos");
   await page.reload();
   await expect.poll(async () =>
-    (await meals(page)).filter((meal) => meal.assumptions === "Rice bowl from the photo").length).toBe(1);
-  const [saved] = (await meals(page)).filter((meal) => meal.assumptions === "Rice bowl from the photo");
-  expect(saved).toMatchObject({ athlete: "hippos", source: "queued" });
-  expect(heldPhotos(saved.photoSet as string)).toBe(1);
+    (await meals(page)).filter((meal) => meal.assumptions === "Rice bowl from the photo").length).toBe(2);
+  const saved = (await meals(page)).filter((meal) => meal.assumptions === "Rice bowl from the photo");
+  expect(saved.map((meal) => meal.athlete).sort()).toEqual(["gators", "hippos"]);
+  expect(new Set(saved.map((meal) => meal.photoSet)).size).toBe(1);
+  expect(heldPhotos(saved[0].photoSet as string)).toBe(1);
   await expect.poll(() => waitingOnPhone(page)).toEqual([]);
   expect(await photosOnPhone(page)).toBe(0);
 });
