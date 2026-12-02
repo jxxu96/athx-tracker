@@ -79,6 +79,34 @@ function heldPhotos(id: string) {
   }
 }
 
+/** What waits on the phone to be sent, by kind, oldest first. */
+function waitingOnPhone(page: Page) {
+  return page.evaluate(() =>
+    (JSON.parse(localStorage.getItem("athx-outbox") ?? "[]") as { op: string }[]).map((entry) => entry.op));
+}
+
+/** How many sets of photos wait on the phone to be sent. */
+function photosOnPhone(page: Page) {
+  return page.evaluate(() => new Promise<number>((resolve, reject) => {
+    const request = indexedDB.open("athx-photos");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("waiting")) {
+        db.close();
+        resolve(0);
+        return;
+      }
+      const count = db.transaction("waiting").objectStore("waiting").count();
+      count.onsuccess = () => {
+        db.close();
+        resolve(count.result);
+      };
+      count.onerror = () => reject(count.error);
+    };
+  }));
+}
+
 async function meals(page: Page) {
   return page.evaluate(async () =>
     (await fetch("/api/records").then((r) => r.json())).records as Record<string, unknown>[]);
@@ -561,7 +589,8 @@ test("a photo meal opened again from the Log and queued again keeps its photos",
   expect(heldPhotos(photoSet)).toBe(0);
 });
 
-test("photos that cannot be sent save nothing, and stay on the form", async ({ page }) => {
+test("photos that cannot be sent wait on the phone with the meal, and go ahead of it once they can", async ({ page }) => {
+  // As an upload dies when a phone puts the page away mid-send.
   await page.route("**/api/queued-photos", (route) => route.abort("internetdisconnected"));
   await openMeal(page);
   await loggingFor(page, "Gators").click();
@@ -571,10 +600,68 @@ test("photos that cannot be sent save nothing, and stay on the form", async ({ p
   await page.getByLabel("Meal description").fill("Large portion");
   const before = (await meals(page)).length;
   await page.getByRole("button", { name: "Save and estimate in background" }).click();
-  await expect(page.locator("form").getByRole("alert")).toHaveText(
-    "The photos could not be sent, so nothing was saved. Try again with a connection, or estimate now.",
-  );
+  await expect(page.getByText("Saved on this phone")).toBeVisible();
+  await expect(photos(page)).toHaveCount(0);
+  expect((await meals(page)).length, "the meal does not reach the server ahead of its photos").toBe(before);
+  expect(await waitingOnPhone(page)).toEqual(["photos", "save"]);
+  expect(await photosOnPhone(page)).toBe(1);
+
+  const order: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "POST" && ["/api/queued-photos", "/api/records"].includes(path)) order.push(path);
+  });
+  await page.unroute("**/api/queued-photos");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("A waiting entry was sent")).toBeVisible();
+  const [saved] = (await meals(page)).filter((meal) => meal.source === "queued" && meal.assumptions === "Large portion");
+  expect(saved).toMatchObject({ athlete: "gators", name: "Meal from photos" });
+  expect(heldPhotos(saved.photoSet as string)).toBe(1);
+  expect(order).toEqual(["/api/queued-photos", "/api/records"]);
+  expect(await waitingOnPhone(page)).toEqual([]);
+  expect(await photosOnPhone(page)).toBe(0);
+});
+
+test("a meal whose photos were still sending when the page went away is sent, photos first, when it opens again", async ({ page }) => {
+  // The upload never answers, and the page is gone before it does.
+  await page.route("**/api/queued-photos", () => {});
+  await openMeal(page);
+  await loggingFor(page, "Hippos").click();
+  await page.getByLabel("Library").setInputFiles({
+    name: "plate.jpg", mimeType: "image/jpeg", buffer: await jpeg(page, 640, 480),
+  });
+  await page.getByLabel("Meal description").fill("Rice bowl from the photo");
+  await page.getByRole("button", { name: "Save and estimate in background" }).click();
+  await expect.poll(() => waitingOnPhone(page)).toEqual(["photos", "save"]);
+
+  await page.unroute("**/api/queued-photos");
+  await page.reload();
+  await expect.poll(async () =>
+    (await meals(page)).filter((meal) => meal.assumptions === "Rice bowl from the photo").length).toBe(1);
+  const [saved] = (await meals(page)).filter((meal) => meal.assumptions === "Rice bowl from the photo");
+  expect(saved).toMatchObject({ athlete: "hippos", source: "queued" });
+  expect(heldPhotos(saved.photoSet as string)).toBe(1);
+  await expect.poll(() => waitingOnPhone(page)).toEqual([]);
+  expect(await photosOnPhone(page)).toBe(0);
+});
+
+test("photos the server turns down save nothing, and stay on the form", async ({ page }) => {
+  await page.route("**/api/queued-photos", (route) =>
+    route.fulfill({ status: 400, json: { error: "Each photo must be a JPEG of at most 1 MB, and six at most." } }));
+  await openMeal(page);
+  await loggingFor(page, "Gators").click();
+  await page.getByLabel("Library").setInputFiles({
+    name: "plate.jpg", mimeType: "image/jpeg", buffer: await jpeg(page, 640, 480),
+  });
+  await page.getByLabel("Meal description").fill("Large portion");
+  const before = (await meals(page)).length;
+  await page.getByRole("button", { name: "Save and estimate in background" }).click();
+  await expect(page.getByText(
+    "The photos were not saved: Each photo must be a JPEG of at most 1 MB, and six at most.",
+  )).toBeVisible();
   await expect(photos(page)).toHaveCount(1);
   await expect(page.getByLabel("Meal description")).toHaveValue("Large portion");
   expect((await meals(page)).length).toBe(before);
+  expect(await waitingOnPhone(page)).toEqual([]);
+  expect(await photosOnPhone(page)).toBe(0);
 });

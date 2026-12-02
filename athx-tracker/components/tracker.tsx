@@ -56,15 +56,19 @@ import { draftsElsewhere, refreshElsewhere, releaseWhenCached } from "@/lib/draf
 import {
   applyOutbox,
   changeOutbox,
+  changesWaiting,
   enqueueDelete,
   enqueueSave,
   outboxSnapshot,
+  photosWaitingFor,
   refuse,
   retryable,
   serverOutbox,
   settle,
   subscribeOutbox,
+  withdrawSave,
 } from "@/lib/outbox";
+import { sendWaitingPhotos } from "@/lib/photo-outbox";
 import { journalSummary, type JournalSummary } from "@/lib/summary";
 import { heldFrom as sliceHeldFrom } from "@/lib/session-calendar";
 import {
@@ -502,6 +506,8 @@ export function Tracker({
   /** What this phone has not sent yet, shown as if it had been. */
   const outbox = useSyncExternalStore(subscribeOutbox, outboxSnapshot, serverOutbox);
   const shown = useMemo(() => sortRecords(applyOutbox(records, outbox)), [records, outbox]);
+  // What the Log lists and counts as waiting: a meal's photos go with the meal.
+  const changes = useMemo(() => changesWaiting(outbox), [outbox]);
   // Newest first, like everything shown: a lift's last time is the first match.
   const workouts = useMemo(() => shown.filter(isWorkout), [shown]);
   const mealRecords = useMemo(() => shown.filter(isMeal), [shown]);
@@ -672,7 +678,18 @@ export function Tracker({
     let reason = "";
     for (const record of batch) {
       if (!reason) {
+        // Its photos, while they wait on this phone, go first, and the record
+        // waits behind them while they do, so a page put away mid-upload
+        // still has both to send.
+        const photos = photosWaitingFor(outboxSnapshot(), record);
+        const earlier = photos
+          ? outboxSnapshot().find((entry) => entry.op === "save" && entry.record.id === record.id)
+          : undefined;
         try {
+          if (photos) {
+            changeOutbox((entries) => enqueueSave(entries, record));
+            await sendWaitingPhotos(photos);
+          }
           // Sequential: the second must not race the first through SQLite.
           const saved = await postRecord(record);
           bests.push(...(saved.newBests ?? []));
@@ -683,6 +700,8 @@ export function Tracker({
           continue;
         } catch (error) {
           if (!retryable(error)) {
+            // The form still holds it, so it does not wait here as well.
+            if (photos) changeOutbox((entries) => withdrawSave(entries, record.id, earlier));
             // Whatever did land is kept on screen, so a retry shows what is left.
             if (stored.length) keep(stored);
             throw error;
@@ -832,7 +851,8 @@ export function Tracker({
 
   /**
    * Sends what is waiting, oldest first. It stops at the first that still
-   * gets no answer, since the rest would fare the same, and sets aside one
+   * gets no answer, since the rest would fare the same, which also keeps a
+   * meal behind the photos it waits on, and sets aside one
    * the server refuses, to wait for an edit or a delete rather than be
    * retried forever.
    */
@@ -843,16 +863,24 @@ export function Tracker({
     let sent = 0;
     const bests: NewBest[] = [];
     try {
-      for (const entry of [...outboxSnapshot()]) {
-        if (entry.error) continue;
+      for (const { seq } of [...outboxSnapshot()]) {
+        // As it stands now, not as the pass began: photos turned down set
+        // their meals aside, and a save from a form may have sent one already.
+        const entry = outboxSnapshot().find((item) => item.seq === seq);
+        if (!entry || entry.error) continue;
         try {
+          if (entry.op === "photos") {
+            // Not an entry of its own to the Log: its meals are.
+            await sendWaitingPhotos(entry);
+            continue;
+          }
           if (entry.op === "save") bests.push(...((await postRecord(entry.record)).newBests ?? []));
           else await deleteRecord(entry.id);
           changeOutbox((entries) => settle(entries, entry.seq));
           sent += 1;
         } catch (error) {
           if (retryable(error)) break;
-          changeOutbox((entries) => refuse(entries, entry.seq, message(error)));
+          if (entry.op !== "photos") changeOutbox((entries) => refuse(entries, entry.seq, message(error)));
         }
       }
     } finally {
@@ -1062,7 +1090,7 @@ export function Tracker({
     () => (complete || !summary ? journalSummary(shown, settings, today) : summary),
     [complete, shown, settings, summary, today],
   );
-  const waiting = outbox.length;
+  const waiting = changes.length;
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col">
@@ -1229,7 +1257,7 @@ export function Tracker({
             athlete="all"
             weightUnit={unit}
             history={history}
-            outbox={outbox}
+            outbox={changes}
             total={total}
             loadingAll={refreshing}
             onLoadAll={scope === "all" ? undefined : loadAll}

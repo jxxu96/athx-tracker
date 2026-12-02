@@ -12,7 +12,15 @@ import type { RecordItem } from "./domain.ts";
  */
 export type OutboxEntry =
   | { seq: number; op: "save"; record: RecordItem; error?: string }
-  | { seq: number; op: "delete"; id: string; error?: string };
+  | { seq: number; op: "delete"; id: string; error?: string }
+  /**
+   * A meal's photos for its background estimate, under the id its records
+   * point to as photoSet, with those records' ids. Only the list is here: the
+   * photos are in IndexedDB (`lib/photo-outbox.ts`), since six of them would
+   * fill the browser storage this list lives in. Sent ahead of the records,
+   * which wait behind them.
+   */
+  | { seq: number; op: "photos"; id: string; meals: string[]; error?: string };
 
 export const OUTBOX_KEY = "athx-outbox";
 
@@ -47,6 +55,8 @@ export function writeOutbox(entries: OutboxEntry[], store: Storage | null = stor
 }
 
 const idOf = (entry: OutboxEntry) => (entry.op === "save" ? entry.record.id : entry.id);
+/** What a meal points to its photos by, if it does. */
+const photoSetOf = (record: RecordItem) => (record.kind === "meal" ? record.photoSet : undefined);
 const next = (entries: OutboxEntry[]) => entries.reduce((n, entry) => Math.max(n, entry.seq), 0) + 1;
 
 /** The latest version of a record replaces anything already waiting for it. */
@@ -66,6 +76,52 @@ export function enqueueDelete(entries: OutboxEntry[], id: string): OutboxEntry[]
   return [...entries.filter((entry) => idOf(entry) !== id), { seq: next(entries), op: "delete", id }];
 }
 
+/** A meal's photos, to send ahead of the records listed. */
+export function enqueuePhotos(entries: OutboxEntry[], id: string, meals: readonly string[]): OutboxEntry[] {
+  return [...entries.filter((entry) => idOf(entry) !== id), { seq: next(entries), op: "photos", id, meals: [...meals] }];
+}
+
+/**
+ * The photos a record points to, while they still wait on this phone. The
+ * record must not reach the server before them: the worker would estimate
+ * it from its words alone.
+ */
+export function photosWaitingFor(entries: readonly OutboxEntry[], record: RecordItem) {
+  const set = photoSetOf(record);
+  if (!set) return undefined;
+  return entries.find(
+    (entry): entry is Extract<OutboxEntry, { op: "photos" }> => entry.op === "photos" && entry.id === set && !entry.error,
+  );
+}
+
+/**
+ * Photos the server turned down. Retrying would be refused the same way, so
+ * they go, and the meals that point to them wait for an edit or a delete
+ * rather than be estimated without them.
+ */
+export function refusePhotos(entries: OutboxEntry[], id: string, error: string): OutboxEntry[] {
+  return entries
+    .filter((entry) => !(entry.op === "photos" && entry.id === id))
+    .map((entry) =>
+      entry.op === "save" && photoSetOf(entry.record) === id ? { ...entry, error: `Its photos were turned down: ${error}` } : entry,
+    );
+}
+
+/**
+ * A save taken back out, as when what it waited behind was turned down and
+ * the form still holds it, with the version that waited before it, if one
+ * did, put back in its place.
+ */
+export function withdrawSave(entries: OutboxEntry[], id: string, previous?: OutboxEntry): OutboxEntry[] {
+  const rest = entries.filter((entry) => !(entry.op === "save" && entry.record.id === id));
+  return previous ? [...rest, previous].sort((a, b) => a.seq - b.seq) : rest;
+}
+
+/** The changes waiting, as the Log counts them: photos go with their meal, not as one of their own. */
+export function changesWaiting(entries: readonly OutboxEntry[]) {
+  return entries.filter((entry) => entry.op !== "photos");
+}
+
 /** Once the server has it, unless it has been replaced in the meantime. */
 export function settle(entries: OutboxEntry[], seq: number) {
   return entries.filter((entry) => entry.seq !== seq);
@@ -81,7 +137,7 @@ export function applyOutbox(records: readonly RecordItem[], entries: readonly Ou
   let out = [...records];
   for (const entry of entries) {
     if (entry.op === "delete") out = out.filter((record) => record.id !== entry.id);
-    else out = [entry.record, ...out.filter((record) => record.id !== entry.record.id)];
+    else if (entry.op === "save") out = [entry.record, ...out.filter((record) => record.id !== entry.record.id)];
   }
   return out;
 }
