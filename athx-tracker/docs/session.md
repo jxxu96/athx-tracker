@@ -74,6 +74,11 @@
   30 or fewer, so `70x4` is 4 reps at 70. A description keeps one order: once a
   unit or that 30-rep limit shows its pairs are weight x reps (`80kgx5`,
   `70x4`), the rest read that way too, so `20x10` beside them is 10 reps at 20.
+  Three numbers never read as more than 10 sets when the first is the
+  largest: the first is then the weight and the rest are sets x reps, so
+  `30x7x8` is 7 sets of 8 at 30, while `4x20x15` stays 4 sets of 20 at 15. A
+  unit on one of three (`30 kg x 7 x 8`) does the same, and a description
+  keeps that order, so `8x3x5` beside `30x7x8` is 3 sets of 5 at 8.
   An omitted unit follows a unit stated for the session, such as `all kg`, and
   otherwise the lb/kg switch; that unit never says which number is the
   weight. Sets that differ, such as
