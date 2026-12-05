@@ -1,5 +1,6 @@
 import { ESTIMATORS, type Estimator } from "./domain.ts";
 import type { MealEstimate } from "./estimate-conversation.ts";
+import { reusedFromOf, type ReusedFrom } from "./repeat-meal.ts";
 
 /**
  * A meal estimate, streamed. Each estimator's answer arrives as it lands, so
@@ -111,7 +112,8 @@ export async function* relayEstimate(
   yield UNANSWERED;
 }
 
-type Settled = { estimate: MealEstimate; provider?: Estimator };
+/** reused names the past meal whose figures these are, when nobody was asked. */
+type Settled = { estimate: MealEstimate; provider?: Estimator; reused?: ReusedFrom };
 
 function failure(text: string, status: number) {
   const error = new Error(text);
@@ -133,7 +135,8 @@ export async function readEstimate(
   if (!response.headers.get("content-type")?.includes(NDJSON) || !response.body) {
     const data = (await response.json().catch(() => null)) as (Settled & { error?: string }) | null;
     if (!response.ok || !data) throw failure(data?.error ?? "Something went wrong. Try again.", response.status);
-    return data;
+    const reused = reusedFromOf(data.reused);
+    return { estimate: data.estimate, ...(data.provider ? { provider: data.provider } : {}), ...(reused ? { reused } : {}) };
   }
   for await (const line of ndjsonLines(response.body)) {
     let event: EstimateEvent;

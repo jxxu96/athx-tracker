@@ -170,6 +170,15 @@ test("a plain JSON answer, from the direct API or an older estimator, still read
     await readEstimate(Response.json({ estimate: bowl, provider: "grok" })),
     { estimate: bowl, provider: "grok" },
   );
+  // Figures reused from a past meal say which one; anything else in the body is left behind.
+  assert.deepEqual(
+    await readEstimate(Response.json({ estimate: bowl, provider: "codex", reused: { day: "2026-12-01", name: "Bowl" }, extra: 1 })),
+    { estimate: bowl, provider: "codex", reused: { day: "2026-12-01", name: "Bowl" } },
+  );
+  assert.deepEqual(
+    await readEstimate(Response.json({ estimate: bowl, reused: { day: "last week", name: "Bowl" } })),
+    { estimate: bowl },
+  );
   await assert.rejects(
     readEstimate(Response.json({ error: "The team's 60 daily estimates have been used." }, { status: 429 })),
     (error: Error & { status?: number }) => error.status === 429 && error.message.includes("60 daily"),

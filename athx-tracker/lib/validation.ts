@@ -18,6 +18,7 @@ import {
 import { TARGET_HISTORY_LIMIT } from "./targets.ts";
 import { PHOTO_CHARS, PHOTO_LIMIT, PHOTO_TYPE, isJpegData } from "./meal-photos.ts";
 import { INTAKE_CEILINGS } from "./intake.ts";
+import { REPEAT_KEY } from "./repeat-meal.ts";
 const finite = z.number().finite().nonnegative();
 export const macroSchema = z.object({
   calories: finite.max(20000), protein: finite.max(2000), carbs: finite.max(3000), fat: finite.max(2000),
@@ -132,9 +133,18 @@ export const mealSchema = z.object({
   photoSet: z.string().uuid().optional(),
   // Optional: meals typed by hand, and those saved before intake, have none.
   intake: intakeSchema,
+  // Optional: only a whole meal estimated from words alone has one.
+  estimatedFrom: z.object({
+    key: z.string().regex(REPEAT_KEY),
+    confidence: z.enum(["low", "medium", "high"]),
+    replied: z.literal(true).optional(),
+  }).strict().optional(),
 }).strict().superRefine((meal, context) => {
   // Ethanol counts on any sitting: a dinner with wine is still a dinner.
   rejectFiberAboveCarbs(meal.macros, context, ["macros", "fiber"]);
+  // A meal still waiting for its estimate has no figures to reuse.
+  if (meal.estimatedFrom && meal.source === "queued")
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["estimatedFrom"], message: "A meal waiting for its estimate was not estimated yet." });
   // Photos are held only for the background estimate, which drops them.
   if (meal.photoSet && meal.source !== "queued")
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["photoSet"], message: "Only a meal waiting for its estimate has photos held." });
@@ -191,6 +201,8 @@ export const estimateRequestSchema = z.object({
     .refine((dishes) => dishes.join("").length <= 4000, "Too many dishes.").optional(),
   /** Photos of the meal, which the estimate looks at along with the words. */
   images: z.array(photoSchema).min(1).max(PHOTO_LIMIT).optional(),
+  /** Estimate it even when a past meal was described the same way. */
+  fresh: z.literal(true).optional(),
   refinement: z.object({
     previous: estimateSchema,
     replies: z.array(z.string().trim().min(1).max(REPLY_LIMIT)).min(1).max(MAX_REPLIES)

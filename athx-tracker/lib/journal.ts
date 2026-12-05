@@ -1,5 +1,5 @@
 import { database } from "./server";
-import type { RecordItem, Settings } from "./domain";
+import type { Meal, RecordItem, Settings } from "./domain";
 import { recentOf } from "./recent";
 
 /**
@@ -43,4 +43,12 @@ export function readRecordsBetween(from: string, to: string, kind?: RecordItem["
         .prepare("SELECT payload FROM records WHERE day BETWEEN ? AND ? ORDER BY day DESC, created_at DESC")
         .all(from, to)) as { payload: string }[];
   return rows.map((row) => JSON.parse(row.payload) as RecordItem);
+}
+
+/** Meals whose figures were estimated from the words this key was made of (`lib/repeat-estimate.ts`). */
+export function readMealsEstimatedFrom(key: string): Meal[] {
+  const rows = database()
+    .prepare("SELECT payload FROM records WHERE kind = 'meal' AND json_extract(payload, '$.estimatedFrom.key') = ?")
+    .all(key) as { payload: string }[];
+  return rows.map((row) => JSON.parse(row.payload) as Meal);
 }

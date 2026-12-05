@@ -7,6 +7,9 @@ import { estimateRequestSchema, estimateSchema } from "@/lib/validation";
 import { estimatePrompt } from "@/lib/estimate-conversation";
 import { NDJSON, namedEstimator, ndjsonLines, relayEstimate } from "@/lib/estimate-stream";
 import { PHOTO_BODY_BYTES, PHOTO_ONLY_DESCRIPTION } from "@/lib/meal-photos";
+import { readMealsEstimatedFrom } from "@/lib/journal";
+import { pastEstimate, repeatKey } from "@/lib/repeat-estimate";
+import { REPEAT_KEY_HEADER } from "@/lib/repeat-meal";
 
 const DAILY_LIMIT = 60;
 /** An estimate may carry a meal's photos, so it reads further than a record. */
@@ -133,7 +136,12 @@ function usable(value: unknown) {
  * status went out before anyone answered, so a failure is the last line, and
  * the daily estimate is given back for it, or for a Stop, exactly once.
  */
-function relay(body: ReadableStream<Uint8Array>, bucket: string, upstream: AbortController) {
+function relay(
+  body: ReadableStream<Uint8Array>,
+  bucket: string,
+  upstream: AbortController,
+  keyed: Record<string, string>,
+) {
   const events = relayEstimate(ndjsonLines(body), usable);
   const encoder = new TextEncoder();
   // Settled once: by the answer, by a failure, or by the caller leaving. A Stop
@@ -165,7 +173,7 @@ function relay(body: ReadableStream<Uint8Array>, bucket: string, upstream: Abort
         await events.return(undefined);
       },
     }),
-    { headers: { "Content-Type": NDJSON, "Cache-Control": "no-store" } },
+    { headers: { "Content-Type": NDJSON, "Cache-Control": "no-store", ...keyed } },
   );
 }
 
@@ -184,9 +192,22 @@ export async function POST(request: Request) {
     // Photos can be all there is: the schema lets the words go only then. The
     // estimator still wants words, and these say where the meal is.
     const typed = input.description || PHOTO_ONLY_DESCRIPTION;
-    const description = estimatePrompt(typed, input.refinement, storedFoodNotes(), input.dishes);
+    const notes = storedFoodNotes();
+    const description = estimatePrompt(typed, input.refinement, notes, input.dishes);
     // An empty cut, sent only with photos, still asks for the meal dish by dish.
     const dishes = input.dishes !== undefined;
+
+    // A whole meal from words alone has a key, which the form saves with it,
+    // and a meal logged before with exactly those words gives its figures
+    // back without asking anyone, unless a fresh estimate was asked for.
+    // Photos are never kept, so no key says what one showed, and a reply
+    // or a shared meal is not a whole meal from its words.
+    const key = images.length || input.refinement || dishes ? null : repeatKey(input.description, notes);
+    const keyed: Record<string, string> = key ? { [REPEAT_KEY_HEADER]: key } : {};
+    const past = key && !input.fresh ? pastEstimate(readMealsEstimatedFrom(key), key) : null;
+    const reused = past && usable(past.estimate);
+    if (past && reused)
+      return json({ estimate: reused, ...(past.provider ? { provider: past.provider } : {}), reused: past.from }, 200, keyed);
 
     const bucket = new Date().toISOString().slice(0, 10);
     if (!claimEstimate(bucket))
@@ -302,7 +323,7 @@ export async function POST(request: Request) {
       );
     }
     if (streaming && response.body && (response.headers.get("content-type") ?? "").includes(NDJSON))
-      return relay(response.body, bucket, upstream);
+      return relay(response.body, bucket, upstream, keyed);
     // A 200 carrying nonsense is the estimator's fault, not the description's.
     // Left in the outer catch it became a 400, which tells you to reword a meal
     // that was never the problem, keeps the estimate you were charged for, and
@@ -329,7 +350,7 @@ export async function POST(request: Request) {
         502,
       );
     }
-    return json({ estimate, ...(provider ? { provider } : {}) });
+    return json({ estimate, ...(provider ? { provider } : {}) }, 200, keyed);
   } catch (error) {
     if (error instanceof BodyTooLarge) return tooLarge();
     return json(

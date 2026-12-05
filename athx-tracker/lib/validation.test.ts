@@ -254,6 +254,7 @@ test("the schema cannot permit a record the server would refuse to read", () => 
     name: fill(300, "M"), meal: "Lunch",
     macros: { calories: 20000, protein: 2000, carbs: 3000, fat: 0 },
     source: "grok", assumptions: fill(3000, "A"),
+    estimatedFrom: { key: fill(32, "f"), confidence: "medium", replied: true },
   };
 
   // The sizes above are the schema's limits, so these prove they still are.
@@ -476,4 +477,24 @@ test("settings from before dated targets, heights and birth years parse with not
   assert.ok(!ok(settingsSchema, { ...parsed, birthYear: { hippos: 96, gators: 0 } }));
   assert.ok(!ok(settingsSchema, { ...parsed, height: { hippos: 400, gators: 0 } }));
   assert.ok(!ok(settingsSchema, { ...parsed, targetHistory: { hippos: [{ until: "yesterday", macros }], gators: [] } }));
+});
+
+test("a meal keeps the key of the words it was estimated from, but not while it waits for its estimate", () => {
+  const meal = {
+    id: "3f1a5f2e-9c4b-4d7a-8e21-6b0c9d5a1234", kind: "meal", athlete: "gators", day: "2026-12-01",
+    name: "Oats", meal: "Breakfast", macros: { calories: 400, protein: 20, carbs: 60, fat: 9 },
+    source: "grok", assumptions: "",
+  };
+  const from = { key: "0123456789abcdef0123456789abcdef", confidence: "medium" };
+  assert.ok(ok(recordSchema, { ...meal, estimatedFrom: from }));
+  assert.ok(ok(recordSchema, { ...meal, source: "manual", estimatedFrom: { ...from, replied: true } }));
+  assert.ok(!ok(recordSchema, { ...meal, source: "queued", estimatedFrom: from }));
+  assert.ok(!ok(recordSchema, { ...meal, estimatedFrom: { ...from, key: "not a key" } }));
+  assert.ok(!ok(recordSchema, { ...meal, estimatedFrom: { ...from, replied: false } }));
+  assert.ok(!ok(recordSchema, { ...meal, estimatedFrom: { ...from, words: "oats" } }));
+});
+
+test("an estimate can ask to skip a past meal described the same way", () => {
+  assert.ok(ok(estimateRequestSchema, { description: "oats", fresh: true }));
+  assert.ok(!ok(estimateRequestSchema, { description: "oats", fresh: false }));
 });
