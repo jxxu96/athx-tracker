@@ -29,6 +29,7 @@ import {
   useKeyboardShortcuts,
 } from "@/hooks/use-keyboard-shortcuts";
 import { useLoggingFor, type LoggingFor } from "@/hooks/use-logging-for";
+import { usePartnerBests } from "@/hooks/use-partner-bests";
 import { Countdown } from "@/components/countdown";
 import { ThemeSync } from "@/components/theme-toggle";
 import { DraftBoundary } from "@/components/draft-boundary";
@@ -51,6 +52,7 @@ import {
 import { athleteOutline } from "@/lib/athlete-outline";
 import { bodyweightHistory } from "@/lib/bodyweight";
 import { bestLine, type NewBest } from "@/lib/bests";
+import { markSavedHere } from "@/lib/partner-bests";
 import { api, isMeal, isWorkout, message, newId, sortRecords } from "@/lib/client";
 import { draftsElsewhere, refreshElsewhere, releaseWhenCached } from "@/lib/draft-locks";
 import {
@@ -554,6 +556,8 @@ export function Tracker({
     });
   }, [unit]);
 
+  const [lookForPartnerBests, partnerStar] = usePartnerBests(unit);
+
   const refreshSummary = useCallback(async () => {
     try {
       const { summary: next } = await api<{ summary: JournalSummary }>(
@@ -676,6 +680,8 @@ export function Tracker({
     const stored: RecordItem[] = [];
     const bests: NewBest[] = [];
     let reason = "";
+    // Before it is sent, so this phone is never told of its own best.
+    markSavedHere(batch.filter(isWorkout).map((record) => record.id));
     // Every record whose photos still wait on this phone is kept behind them
     // before any upload starts, both halves of a meal for both of you
     // included, so a page put away mid-upload still has them all to send.
@@ -899,12 +905,14 @@ export function Tracker({
     await flush();
     if (!force && Date.now() - lastFetch.current < CATCH_UP_MS) return;
     await reload(scope, { quiet: true, keepSettings: setupDirty.current });
-  }, [flush, reload, scope]);
+    void lookForPartnerBests();
+  }, [flush, lookForPartnerBests, reload, scope]);
 
   // Whatever was waiting when the app last closed is on screen already; send it.
   useEffect(() => {
     lastFetch.current = Date.now();
     if (outboxSnapshot().length) void flush().then((sent) => (sent ? refresh() : undefined));
+    void lookForPartnerBests();
     // Mount only: what arrives later is handled by the listeners below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1096,6 +1104,7 @@ export function Tracker({
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col">
       <Toaster position="top-center" expand />
+      {partnerStar}
       {/* Only an estimator of your own has a Claude sign-in to run out. */}
       {queueReady && <LoginExpiryAlert />}
       {/* The theme buttons are in Setup; the page follows the choice everywhere. */}

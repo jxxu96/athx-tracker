@@ -118,4 +118,14 @@
   one fewer. Less weight for more reps is not a best, since nothing is
   carried up to a max. The server checks every earlier session, the session's own
   earlier version included, so saving an edit announces nothing it already held.
+  Every other phone hears of it the next time it opens the app or comes back
+  to it: a star flies across the screen and a popup at the top reads "Hippos
+  new PR" over "Deadlift, 140 kg × 3", one popup per athlete, each lift once at
+  the best it reached since that phone last looked. There are no accounts, so
+  "other" means a phone the session was not saved on: each phone keeps the ids
+  of sessions saved on it and the server's time when it last asked
+  (`lib/partner-bests.ts`, through `/api/bests`, which works each session out
+  against the sessions the server had before it: `bestsSince` in
+  `lib/bests.ts`). A phone asking for the first time is told nothing, a session
+  deleted before then is never told, and with reduced motion there is no star.
   What is typed and not saved yet is kept as a draft; see [Drafts](meal-estimates.md#drafts).

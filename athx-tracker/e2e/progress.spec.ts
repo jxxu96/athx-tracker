@@ -35,6 +35,21 @@ async function logLifts(page: Page, sessions: { athlete: string; day: string; li
   }, sessions);
 }
 
+/**
+ * Reloads, and waits until this phone has asked for the other phone's bests
+ * and kept the answer, so what it is told, or not told, is on screen.
+ */
+async function reopen(page: Page) {
+  const [response] = await Promise.all([
+    page.waitForResponse((answer) => new URL(answer.url()).pathname === "/api/bests"),
+    page.reload(),
+  ]);
+  const { now } = (await response.json()) as { now: string };
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("athx-partner-bests") ?? "{}").since))
+    .toBe(now);
+}
+
 const openProgress = (page: Page) =>
   page.getByRole("navigation", { name: "Sections" })
     .getByRole("button", { name: "Progress", exact: true })
@@ -439,7 +454,7 @@ test("a session that beats a lift's best says so when it is saved", async ({ pag
   await logLifts(page, [
     { athlete: "gators", day: yesterday, lifts: [{ name: "Back squat", kg: kg(185), sets: 3, reps: 5 }] },
   ]);
-  await page.reload();
+  await reopen(page);
   await page.getByRole("group", { name: "Logging for" }).getByRole("button", { name: "Gators" }).click();
   await page.getByRole("button", { name: "Session", exact: true }).click();
   await page.locator("select").filter({ has: page.locator('option[value="Tennis"]') }).selectOption("Strength");
@@ -454,4 +469,38 @@ test("a session that beats a lift's best says so when it is saved", async ({ pag
   await page.getByRole("button", { name: "Save session" }).click();
   await expect(page.getByText("New best", { exact: true })).toBeVisible();
   await expect(page.getByText("Back squat 195 lb × 5, up from 185 lb × 5")).toBeVisible();
+  // It was saved here, so this phone is not told of it again when it next opens.
+  await reopen(page);
+  await expect(page.getByText("Gators new PR", { exact: true })).toHaveCount(0);
+  await expect(page.locator("[data-shooting-star]")).toHaveCount(0);
+});
+
+test("a best saved on the other phone flashes a star and a popup the next time this one opens", async ({ page }) => {
+  const yesterday = await page.evaluate(() => {
+    const date = new Date();
+    date.setDate(date.getDate() - 1);
+    return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+  });
+  // A first log has nothing to beat, so it is no news.
+  await logLifts(page, [
+    { athlete: "hippos", day: yesterday, lifts: [{ name: "Deadlift", kg: kg(185), sets: 3, reps: 3 }] },
+  ]);
+  await reopen(page);
+  await expect(page.getByText("Hippos new PR", { exact: true })).toHaveCount(0);
+  // Sent as the other phone would, not through this phone's form.
+  await logLifts(page, [
+    { athlete: "hippos", day: yesterday, lifts: [{ name: "Deadlift", kg: kg(195), sets: 1, reps: 2 }] },
+    { athlete: "hippos", day: yesterday, lifts: [{ name: "Deadlift", kg: kg(195), sets: 1, reps: 3 }] },
+  ]);
+  await reopen(page);
+  await expect(page.getByText("Hippos new PR", { exact: true })).toBeVisible();
+  // Beaten twice since this phone last looked, it is told once, at the better of the two.
+  await expect(page.getByText("Deadlift, 195 lb × 3", { exact: true })).toBeVisible();
+  await expect(page.getByText("Deadlift, 195 lb × 2", { exact: true })).toHaveCount(0);
+  await expect(page.locator("[data-shooting-star]")).toHaveCount(1);
+  // The star crosses once and is gone.
+  await expect(page.locator("[data-shooting-star]")).toHaveCount(0, { timeout: 5_000 });
+  // Told once.
+  await reopen(page);
+  await expect(page.getByText("Hippos new PR", { exact: true })).toHaveCount(0);
 });
