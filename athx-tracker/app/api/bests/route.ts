@@ -14,10 +14,10 @@ const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 export async function GET(request: Request) {
   const rejected = await guard(request);
   if (rejected) return rejected;
-  // Read before the query, which nothing can interleave with, and the query
-  // stops at it: a session saved in the same millisecond is told now or next
-  // time, never both.
-  const now = new Date().toISOString();
+  // The millisecond before this one: a session saved later in this same
+  // millisecond, after the query, would otherwise carry this time and be
+  // passed over by the next ask. Stopping short leaves it for that ask.
+  const now = new Date(Date.now() - 1).toISOString();
   const since = new URL(request.url).searchParams.get("since");
   if (since === null) return json({ now, bests: [] });
   if (!STAMP.test(since)) return json({ error: "Choose a valid time." }, 400);
