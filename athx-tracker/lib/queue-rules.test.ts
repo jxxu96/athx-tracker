@@ -125,3 +125,9 @@ test("a meal saved with photos is named by its estimate, and no longer points to
   assert.equal(fillQueuedMeal(queued({ name: "Team dinner", photoSet: SET }), estimate).name, "Team dinner",
     "a name typed is kept");
 });
+
+test("a meal filled from its words alone keeps their key, as the form saves it", () => {
+  const from = { key: "0123456789abcdef0123456789abcdef", confidence: "medium" as const };
+  assert.deepEqual(fillQueuedMeal(queued(), estimate, from).estimatedFrom, from);
+  assert.equal("estimatedFrom" in fillQueuedMeal(queued(), estimate), false);
+});

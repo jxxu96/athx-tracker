@@ -93,6 +93,19 @@ export type Meal = {
    * hand, and older ones, have none (`lib/intake.ts`).
    */
   intake?: Intake;
+  /**
+   * The words this meal's figures were estimated from, as the key the server
+   * made of them and the food notes, the estimate's confidence, and whether
+   * a reply changed it. A later meal described the same way reuses these
+   * figures when they were left as estimated (`lib/repeat-estimate.ts`).
+   * Only a whole meal estimated from words alone has one.
+   */
+  estimatedFrom?: EstimatedFrom;
+};
+export type EstimatedFrom = {
+  key: string;
+  confidence: "low" | "medium" | "high";
+  replied?: true;
 };
 /** How many meals one person can keep, and how large one of those meals can be. */
 export const MEAL_TEMPLATE_LIMIT = 24;

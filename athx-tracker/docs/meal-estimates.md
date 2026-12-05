@@ -70,6 +70,35 @@ figures away. A meal with photos is queued with them; see [Photos](#photos). Bac
 need the estimator: with only `XAI_API_KEY` set, the button is not offered,
 since the worker asks the gateway and nothing else.
 
+## Meals described the same way
+
+A meal described in exactly the same words as one already logged is given
+that meal's figures, working and intake back, and no estimator is asked, so
+the same plate gets the same numbers and spends none of the 60 a day. The
+form says so under the figures, naming the meal and its day, with
+**Estimate fresh** to ask the estimators anyway. Exactly means every
+number, unit, word and comma, in the order written: only case, runs of
+spaces and a closing full stop are let go, since "2 eggs, toast" and "3
+eggs, toast", or "chicken, rice" and "chicken rice", look alike and are not
+the same food. The food notes have to be the same as when it was estimated,
+since they say what a word means; editing them starts afresh.
+
+Only a whole meal estimated from words alone takes part: not a meal with
+photos, which are not kept, a meal split by dish, or a reply. Such a meal is
+saved with `estimatedFrom`, a key the server makes from the words and the
+food notes, the estimate's confidence, and whether a reply changed it. It is
+kept however the figures were changed, so the latest meal of those words
+decides: its figures are reused only if it was saved as estimated, no reply
+changed it, and its confidence was not low, since a product nobody found
+may be found next time. Typing over a figure, resizing the meal, sliding an
+item or an ingredient, or weighing one in all save a meal as your own
+numbers, and a reply marks it, so after a correction the next meal of those
+words is estimated afresh, and that estimate, once saved, is the one reused.
+Meals at the same day and time, as one logged for both of you, must all
+qualify and agree. Meals logged before this have no key and are never
+matched. Background estimates reuse and save the key the same way
+(`lib/repeat-estimate.ts`, `lib/repeat-meal.ts`).
+
 ## Photos
 
 A meal's photos go with its estimate as JPEGs, six at most and 1 MB each,

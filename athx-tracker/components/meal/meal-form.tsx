@@ -50,6 +50,8 @@ import { useIngredientEstimates } from "@/components/meal/ingredient-estimates";
 import { MealPhotos, sendForLater, useMealPhotos } from "@/components/meal/meal-photos";
 import { QUEUED_PHOTO_NAME } from "@/lib/meal-photos";
 import { TemplateSuggestion } from "@/components/meal/template-suggestion";
+import { RepeatNotice } from "@/components/meal/repeat-notice";
+import { estimatedFrom, repeatHeldOf, repeatKeyOf, type RepeatHeld, type ReusedFrom } from "@/lib/repeat-meal";
 import { EstimatorWeights, type Answer, type AnswerFigure } from "@/components/meal/estimator-weights";
 import { mealKey } from "@/lib/common-meals";
 import {
@@ -296,6 +298,12 @@ export function MealForm({
     oneOf(from?.source, ["manual", "grok", "queued"] as const) ?? editing?.source ?? "manual",
   );
   const [adjusted, setAdjusted] = useState(from?.adjusted === true);
+  // The words the figures were estimated from, as the server keyed them, so
+  // a meal described the same way later can reuse them, and the past meal
+  // they were reused from, when they were (lib/repeat-meal.ts).
+  const [repeat, setRepeat] = useState<RepeatHeld | null>(() =>
+    repeatHeldOf(from && "repeat" in from ? from.repeat : editing?.estimatedFrom),
+  );
   const [estimating, setEstimating] = useState(false);
   // Each estimator's answer as it lands, and which of them the average uses.
   const [partials, setPartials] = useState<Answer[]>(() => partialsOf(from?.partials));
@@ -444,7 +452,7 @@ export function MealForm({
     shown,
     snapshot: JSON.stringify({
       day, time, picked, description, prompt, name, macros, ethanol, fiber, assumptions, intake,
-      confidence, answeredBy, source, adjusted, conversation, reply, kept, draftIds,
+      confidence, answeredBy, source, adjusted, repeat, conversation, reply, kept, draftIds,
       dishes, unsplit, resplit, partials, included, ingredients, items, itemsEdited, mealScale,
     }),
     summary: (
@@ -508,6 +516,7 @@ export function MealForm({
     setIncluded(null);
     setSource("manual");
     setAdjusted(false);
+    setRepeat(null);
     setConversation([]);
     setReply("");
     setReplyError("");
@@ -797,8 +806,11 @@ export function MealForm({
       applyBlend(chosen, next);
   }
 
-  /** A fresh estimate, or with a follow-up, the next turn of the conversation. */
-  async function estimate(followUp?: string) {
+  /**
+   * A fresh estimate, or with a follow-up, the next turn of the conversation.
+   * fresh asks the estimators even when a past meal was described the same way.
+   */
+  async function estimate(followUp?: string, fresh = false) {
     if (estimating || saving) return;
     const refining = followUp !== undefined;
     const previous = conversation.at(-1)?.estimate;
@@ -851,6 +863,7 @@ export function MealForm({
           description: words,
           ...(hint.length || (asDishes && images.length) ? { dishes: hint } : {}),
           ...(images.length ? { images } : {}),
+          ...(fresh && !refining ? { fresh: true } : {}),
           // The figures on the form, not the last answer, when they have been
           // edited and still make sense, so a reply starts from what you see.
           ...(refining && previous ? {
@@ -867,8 +880,17 @@ export function MealForm({
           } : {}),
         }),
       });
-      const applyResult = (estimate: Estimate, provider: Estimator | undefined, landed: PartialEstimate[]) => {
+      // Only a whole meal from words alone has a key: never a reply, a meal
+      // asked for dish by dish, or one with photos.
+      const key = refining || asDishes ? null : repeatKeyOf(response.headers);
+      const applyResult = (
+        estimate: Estimate,
+        provider: Estimator | undefined,
+        landed: PartialEstimate[],
+        reused?: ReusedFrom,
+      ) => {
         if (asDishes) {
+          setRepeat(null);
           // The meal's name stays as typed: left blank, each of you is named
           // after your own dishes. The per-model box is for a whole meal.
           setPartials([]);
@@ -895,6 +917,11 @@ export function MealForm({
         setIncluded(choice.length ? choice.map((answer) => answer.provider) : null);
         closeItems();
         writeFields(used, usedBy, choice, weightsRef.current, keepItems);
+        // A reply changes the figures for these words, so they are not
+        // reused, and are no longer the past meal's.
+        setRepeat((current) => refining
+          ? current && { key: current.key, confidence: current.confidence, replied: true }
+          : key ? { key, confidence: used.confidence, ...(reused ? { from: reused } : {}) } : null);
         setConversation((current) => refining
           ? [...current, { reply: followUp, estimate: used }]
           : [{ estimate: used }]);
@@ -903,7 +930,7 @@ export function MealForm({
         onEstimateComplete?.(undefined, called(used.name));
       };
       const landed: PartialEstimate[] = [];
-      const { estimate, provider } = await readEstimate(response, (partial) => {
+      const { estimate, provider, reused } = await readEstimate(response, (partial) => {
         if (stop.signal.aborted || accepted) return;
         const next = [...landed.filter((held) => held.provider !== partial.provider), partial];
         landed.splice(0, landed.length, ...next);
@@ -917,7 +944,7 @@ export function MealForm({
           stop.abort();
         };
       }, (gave) => setMissed((current) => [...current.filter((held) => held.provider !== gave.provider), gave]));
-      if (!stop.signal.aborted) applyResult(estimate, provider, landed);
+      if (!stop.signal.aborted) applyResult(estimate, provider, landed, reused);
     } catch (problem) {
       // Stopped on purpose: the form is as it was, ready to edit.
       if (stop.signal.aborted) return;
@@ -974,6 +1001,7 @@ export function MealForm({
     setIntake(offer.intake ? { intake: offer.intake, calories: offer.macros.calories } : null);
     setSource("manual");
     setAdjusted(false);
+    setRepeat(null);
     setConfidence(null);
     setAnsweredBy(null);
     setPartials([]);
@@ -1384,6 +1412,7 @@ export function MealForm({
     );
 
     const savedIntake = scaledIntake(intake, parsedMacros.calories);
+    const fromWords = estimatedFrom(repeat, confidence);
     setSaving(true);
     try {
       await saveDraft({
@@ -1402,6 +1431,7 @@ export function MealForm({
         ).trim().slice(0, 3000),
         ...(savedItems ? { items: savedItems } : {}),
         ...(source === "grok" && answeredBy ? { estimator: answeredBy } : {}),
+        ...(fromWords ? { estimatedFrom: fromWords } : {}),
       });
       reset();
     } finally {
@@ -1922,6 +1952,9 @@ export function MealForm({
               ) : null}
               {adjusted ? " · saved as your own numbers after your edit" : null}
             </p>
+          ) : null}
+          {repeat?.from && source === "grok" ? (
+            <RepeatNotice from={repeat.from} today={today} disabled={busy} onFresh={() => void estimate(undefined, true)} />
           ) : null}
           {expanded ? (
             <Button type="button" variant="outline" className="w-full" onClick={collapseItems}>

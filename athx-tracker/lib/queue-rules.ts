@@ -1,4 +1,4 @@
-import type { Estimator, Macros, Meal } from "./domain";
+import type { EstimatedFrom, Estimator, Macros, Meal } from "./domain";
 import { intakeOf, type Intake } from "./intake.ts";
 import { QUEUED_PHOTO_NAME } from "./meal-photos.ts";
 
@@ -30,6 +30,7 @@ export function nextRetryDelay(current: number, outcome: DrainOutcome) {
  * assumptions and the name may be one you typed, which the estimate does not
  * get to overwrite. A meal saved with photos and no name typed is named by
  * the estimate, and no longer points to its photos, which are deleted.
+ * Estimated from its words alone, it keeps their key, as the form does.
  */
 export function fillQueuedMeal(
   meal: Meal,
@@ -37,6 +38,7 @@ export function fillQueuedMeal(
     alcohol?: number; fiber?: number; name: string; assumptions: string; estimator?: Estimator;
     intake?: Intake;
   },
+  estimatedFrom?: EstimatedFrom,
 ): Meal {
   const { photoSet, ...rest } = meal;
   const intake = intakeOf(estimate.intake);
@@ -57,6 +59,7 @@ export function fillQueuedMeal(
     source: "grok",
     ...(estimate.estimator ? { estimator: estimate.estimator } : {}),
     ...(intake ? { intake } : {}),
+    ...(estimatedFrom ? { estimatedFrom } : {}),
   };
 }
 

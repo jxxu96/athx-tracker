@@ -29,8 +29,8 @@ export function tooLarge() {
   return json({ error: "That was too large to read. Nothing was saved." }, 413);
 }
 
-export function json(value: unknown, status = 200) {
-  return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+export function json(value: unknown, status = 200, headers: Record<string, string> = {}) {
+  return Response.json(value, { status, headers: { "Cache-Control": "no-store", ...headers } });
 }
 
 /**

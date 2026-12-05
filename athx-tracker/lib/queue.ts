@@ -5,6 +5,8 @@ import { type Estimator, type Meal } from "./domain";
 import { namedEstimator } from "./estimate-stream";
 import { PHOTO_ONLY_DESCRIPTION, type MealPhoto } from "./meal-photos";
 import { heldPhotos, releasePhotos, sweepPhotos } from "./queued-photos";
+import { readMealsEstimatedFrom } from "./journal";
+import { pastEstimate, repeatKey } from "./repeat-estimate";
 import {
   RETRY_MAX_MS,
   RETRY_MIN_MS,
@@ -27,7 +29,7 @@ import {
 /** No browser deadline here, so a slow CLI is merely slow, not a failure. */
 const QUEUE_BUDGET_MS = 210_000;
 
-async function estimate(description: string, images: MealPhoto[] = []) {
+async function estimate(description: string, notes: string, images: MealPhoto[] = []) {
   const config = runtime();
   if (!config.GROK_GATEWAY_URL || !config.GROK_GATEWAY_TOKEN) return null;
   const response = await fetch(config.GROK_GATEWAY_URL, {
@@ -38,7 +40,7 @@ async function estimate(description: string, images: MealPhoto[] = []) {
     },
     body: JSON.stringify({
       // Photos can be all there is, as on the form.
-      description: estimatePrompt(description.trim() || PHOTO_ONLY_DESCRIPTION, undefined, storedFoodNotes()),
+      description: estimatePrompt(description.trim() || PHOTO_ONLY_DESCRIPTION, undefined, notes),
       budgetMs: QUEUE_BUDGET_MS,
       ...(images.length ? { images } : {}),
     }),
@@ -79,12 +81,22 @@ async function drainOnce() {
       console.log(`[queue] a meal's photos are gone and it has no words to estimate`);
       continue;
     }
-    const result = await estimate(first.assumptions, images ?? []).catch(() => null);
+    const notes = storedFoodNotes();
+    // Words alone, as the form keys them: a meal saved with photos is not,
+    // even once they are gone. One logged before with exactly these words
+    // fills it without asking anyone (`lib/repeat-estimate.ts`).
+    const key = first.photoSet || first.assumptions.trim().length < 3 ? null : repeatKey(first.assumptions.trim(), notes);
+    const past = key ? pastEstimate(readMealsEstimatedFrom(key), key) : null;
+    const reused = past ? estimateSchema.safeParse(past.estimate) : null;
+    const result = reused?.success
+      ? { ...reused.data, ...(past?.provider ? { estimator: past.provider } : {}) }
+      : await estimate(first.assumptions, notes, images ?? []).catch(() => null);
     // Still failing: stop rather than burn through the rest and fail each.
     if (!result) break;
 
     const write = database().prepare("UPDATE records SET payload = ? WHERE id = ?");
-    for (const meal of meals) write.run(JSON.stringify(fillQueuedMeal(meal, result)), meal.id);
+    const from = key ? { key, confidence: result.confidence } : undefined;
+    for (const meal of meals) write.run(JSON.stringify(fillQueuedMeal(meal, result, from)), meal.id);
     if (first.photoSet) releasePhotos(database(), first.photoSet);
     filled += meals.length;
   }
