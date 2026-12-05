@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bestLine, newBests } from "./bests.ts";
+import { bestLine, bestsSince, newBests } from "./bests.ts";
 import type { Workout } from "./domain.ts";
 
 const workout = (over: Partial<Workout> = {}): Workout => ({
@@ -64,4 +64,24 @@ test("a first log, a tie, another athlete's lift and the session itself beat not
   const held = workout({ id: "x", lifts: [lift("Deadlift", 150, 1, 3)] });
   assert.deepEqual(newBests(held, [...before, held]), []);
   assert.deepEqual(newBests(workout({ athlete: "team", lifts: [lift("Deadlift", 200, 1, 3)] }), before), []);
+});
+
+test("the bests since a time are each session's against those the server had before it", () => {
+  const at = (minute: number) => `2026-09-01T10:${String(minute).padStart(2, "0")}:00.000Z`;
+  const saved = [
+    { createdAt: at(0), workout: workout({ id: "a", lifts: [lift("Deadlift", 140, 1, 3)] }) },
+    { createdAt: at(5), workout: workout({ id: "b", lifts: [lift("Deadlift", 145, 1, 3)] }) },
+    // Backdated to before the others, but saved after them: still a best.
+    { createdAt: at(20), workout: workout({ id: "c", day: "2026-08-01", lifts: [lift("Deadlift", 150, 1, 2)] }) },
+    // Another athlete's lighter lift is a first log, not a best.
+    { createdAt: at(25), workout: workout({ id: "h", athlete: "hippos", lifts: [lift("Deadlift", 80, 1, 3)] }) },
+    { createdAt: at(30), workout: workout({ id: "t", athlete: "team", lifts: [lift("Deadlift", 200, 1, 3)] }) },
+  ];
+  const found = bestsSince(saved, at(10));
+  assert.deepEqual(found.map((session) => [session.id, session.athlete, session.createdAt]), [["c", "gators", at(20)]]);
+  assert.equal(bestLine(found[0].bests[0], "kg"), "Deadlift 150 kg × 2, up from 145 kg × 3");
+  // Asked from earlier, b is a best too, and c is still held against b, not against itself.
+  assert.deepEqual(bestsSince(saved, at(1)).map((session) => session.id), ["b", "c"]);
+  // A session saved exactly at the time asked from was told then.
+  assert.deepEqual(bestsSince(saved, at(20)), []);
 });

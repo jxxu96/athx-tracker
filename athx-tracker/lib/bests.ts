@@ -90,3 +90,36 @@ export function newBests(saved: Workout, others: readonly Workout[]): NewBest[] 
 export function bestLine(best: NewBest, unit: WeightUnit) {
   return `${best.name} ${formatWeight(best.kg, unit)} × ${best.reps}, up from ${formatWeight(best.previous.kg, unit)} × ${best.previous.reps}`;
 }
+
+/** A session's new bests, for a phone that was not the one it was saved on. */
+export type SharedBest = {
+  id: string;
+  athlete: Exclude<Athlete, "team">;
+  /** When the server first had it, as the records table keeps it. */
+  createdAt: string;
+  bests: NewBest[];
+};
+
+/**
+ * The sessions the server first had after `since`, each with what it beat
+ * when it was saved: every session of that athlete's the server had before
+ * it, whatever its date, which is what the notice on the saving phone was
+ * worked out against. A session deleted since is not here, and one edited
+ * since is read as it stands now. Oldest first.
+ */
+export function bestsSince(
+  saved: readonly { workout: Workout; createdAt: string }[],
+  since: string,
+): SharedBest[] {
+  const found: SharedBest[] = [];
+  const ordered = [...saved].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  for (const { workout, createdAt } of ordered) {
+    if (createdAt <= since || workout.athlete === "team") continue;
+    const earlier = ordered
+      .filter((other) => other.createdAt < createdAt && other.workout.id !== workout.id)
+      .map((other) => other.workout);
+    const bests = newBests(workout, earlier);
+    if (bests.length) found.push({ id: workout.id, athlete: workout.athlete, createdAt, bests });
+  }
+  return found;
+}
