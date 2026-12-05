@@ -72,6 +72,14 @@ test("a pair past 30 reps reads the other way, and a description keeps the order
   assert.equal(WORKOUT_INSTRUCTIONS.includes("whatever their size"), false);
 });
 
+test("three numbers led by a largest first past 10 sets read weight x sets x reps", () => {
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("three numbers never read as more than 10 sets when the first is the largest"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("30x7x8 is 7 sets of 8 reps at 30"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("4x20x15 stays 4 sets of 20 reps at 15"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("30 kg x 7 x 8 is 7 sets of 8 reps at 30 kg"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("with 30x7x8 in the description, 8x3x5 is 3 sets of 5 reps at 8"));
+});
+
 test("a unit stated for the session is every weight's unit but not which number is the weight", () => {
   assert.ok(WORKOUT_INSTRUCTIONS.includes("the unit the description states for the whole session, such as all kg"));
   assert.ok(WORKOUT_INSTRUCTIONS.includes("never says which number is the weight"));
