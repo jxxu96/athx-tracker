@@ -65,9 +65,12 @@
   same subscription-backed estimator as meals to fill an editable draft.
   Numbers joined by x read by position: two are **reps x weight**, one set
   (`5x165` is 5 reps at 165), and three are **sets x reps x weight**
-  (`3x5x135` is 3 sets of 5 at 135). This holds whatever the lift, so
-  `pull-ups 3x8` is 3 reps at 8; write `3x8 bodyweight` or `3 sets of 8` for
-  sets of an unweighted lift. A weight given apart from the x, as in
+  (`3x5x135` is 3 sets of 5 at 135). This holds for every lift but the
+  pull-up, which is unweighted unless a weight is stated: `pull-ups 3x8` is 3
+  sets of 8 at bodyweight, whatever order the rest of the description keeps,
+  while `pull-ups 3x8x25` or `pull-ups 3x8 at 25 lb` is weighted. For another
+  unweighted lift write `3x8 bodyweight` or `3 sets of 8`. A weight given
+  apart from the x, as in
   `1 x 2 at 185 lb`, makes the two numbers sets x reps, and a weight unit marks
   its number as the weight wherever it sits (`60 kg x 8` is 8 reps at 60 kg).
   Two numbers never read as more than 30 reps when the other way round gives
