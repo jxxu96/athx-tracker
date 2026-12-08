@@ -65,6 +65,14 @@ test("two numbers joined by x are reps x weight, and three are sets x reps x wei
   assert.equal(WORKOUT_INSTRUCTIONS.includes("above 50"), false);
 });
 
+test("a pull-up with no weight stated reads sets x reps, unweighted", () => {
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("whatever the lift but Pull-up"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("pull-ups 3x8 is 3 sets of 8 reps at kg 0"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("whatever order the rest of the description keeps"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("pull-ups 3x8x25 is 3 sets of 8 reps at 25"));
+  assert.ok(WORKOUT_BURN_INSTRUCTIONS.includes("pull-ups 3x8 is 3 sets of 8 reps at kg 0"));
+});
+
 test("a pair past 30 reps reads the other way, and a description keeps the order it shows", () => {
   assert.ok(WORKOUT_INSTRUCTIONS.includes("two numbers never read as more than 30 reps when the other order gives 30 or fewer: 70x4 is 1 set of 4 reps at 70"));
   assert.ok(WORKOUT_INSTRUCTIONS.includes("a description keeps one order"));

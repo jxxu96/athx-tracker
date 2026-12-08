@@ -97,7 +97,9 @@ more than 30 reps when the other order gives 30 or fewer (`70x4` is 4 reps at
 its other pairs read that way too. Three numbers never read as more than 10
 sets when the first is the largest: the first is then the weight and the rest
 sets x reps (`30x7x8` is 7 sets of 8 at 30; `4x20x15` is unchanged), and a
-description keeps that order for its other threes. A unit stated for the session (`all kg`)
+description keeps that order for its other threes. A pull-up is the exception
+to position: unweighted unless a weight is stated, so `pull-ups 3x8` is 3 sets
+of 8 at 0 kg. A unit stated for the session (`all kg`)
 replaces `weightUnit` for weights without one. All returned
 weights are kg, and unreported numbers are null. Each athlete's side of a lift has a `detail` list: every set in order when
 the sets differed, empty when they were all the same. A request may add
