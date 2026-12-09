@@ -369,3 +369,65 @@ button[data-athlete-outline="gators"] {
     animation: none;
   }
 }
+
+/* A best the other of you set: a star across the screen, under the popup. */
+.athx-star-flight {
+  position: fixed;
+  top: 22vh;
+  left: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  color: #facc15;
+  pointer-events: none;
+  opacity: 0;
+  animation: athx-star-flight 1.4s cubic-bezier(0.3, 0.1, 0.3, 1) forwards;
+}
+
+.athx-star-tail {
+  width: 8rem;
+  height: 2px;
+  margin-right: -0.25rem;
+  border-radius: 9999px;
+  background: linear-gradient(to right, transparent, currentColor);
+}
+
+.athx-star {
+  width: 1.75rem;
+  height: 1.75rem;
+  filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 12px currentColor);
+  animation: athx-star-spin 1.4s linear forwards;
+}
+
+@keyframes athx-star-flight {
+  0% {
+    opacity: 0;
+    transform: translate(-10rem, 6vh) rotate(-6deg);
+  }
+  12%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(100vw + 2rem), -6vh) rotate(-6deg);
+  }
+}
+
+@keyframes athx-star-spin {
+  0% {
+    transform: rotate(0) scale(0.8);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.15);
+  }
+  100% {
+    transform: rotate(360deg) scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .athx-star-flight {
+    display: none;
+  }
+}
