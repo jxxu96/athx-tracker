@@ -26,6 +26,13 @@
   `backup.mjs` and `deploy-watch.mjs` are its timers.
 - Deployment: `docker-compose.yml` and `.github/workflows/build.yml`. A merge to
   `main` publishes both images, and the server redeploys from them.
+- The server is `polybox`: the user's SSH alias for the Tailscale node
+  `friend-server`, logged in as `jxxu`. Claude Code is not installed on the host
+  for that user; it runs inside the `athx-estimator` container. When the user
+  says Claude's sign-in is expiring (the app's popup, see
+  `docs/meal-estimates.md`), the fix is, on the server:
+  `docker exec -it athx-estimator claude auth login`. Give that command first;
+  do not troubleshoot SSH, Remote Control or a host install.
 - Checks, from `athx-tracker/`: `npm run lint`, `npx tsc --noEmit`, `npm test`
   (app and estimator unit tests), `npm run test:e2e` (builds, then drives
   Chromium).
