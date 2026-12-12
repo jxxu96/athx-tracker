@@ -51,3 +51,12 @@ on each phone, since each of you carries your own: a phone opens on whoever
 it last logged for, and on Hippos until it has chosen (`hooks/use-logging-for.ts`).
 Each browser tab then keeps its own, so a meal for Gators started in a
 second tab does not move one for Hippos in the first.
+
+## Popups
+
+Popups come in at the top: an estimate ready, a save kept on the phone, a
+best the other of you set. A swipe up sends one away, and so does a tap
+anywhere on it but its buttons, which do what they say. A sideways drag is
+neither and leaves it. The estimate popups stay until sent away and show a
+close button too; the rest go on their own after a few seconds
+(`components/popups.tsx`).

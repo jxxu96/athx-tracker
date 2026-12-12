@@ -214,3 +214,55 @@ test("a meal refinement continues after closing the conversation and changing ta
   await page.getByRole("button", { name: "Reply to estimate" }).click();
   await expect(page.getByRole("log").getByText("Half the rice", { exact: true })).toBeVisible();
 });
+
+test("a tap on a popup sends just that one away, and a drag that is not a swipe leaves it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mealGate = gate();
+  const sessionGate = gate();
+  await page.route("**/api/estimate", async route => {
+    await mealGate.waiting;
+    await route.fulfill({ json: { estimate: meal, provider: "codex" } });
+  });
+  await page.route("**/api/workout-draft", async route => {
+    await sessionGate.waiting;
+    await route.fulfill({ json: { draft: workout } });
+  });
+  await section(page, "Session").click();
+  await page.getByLabel("Workout description").fill("Deadlift 3 x 5 at 60 kg");
+  await page.getByRole("button", { name: "Fill workout with AI", exact: true }).click();
+  await section(page, "Meal").click();
+  await page.getByLabel("Meal description").fill("Chicken and rice bowl");
+  await page.getByRole("button", { name: "Estimate macros", exact: true }).click();
+  await section(page, "Progress").click();
+  mealGate.release();
+  sessionGate.release();
+  const mealNotice = notice(page, "Meal estimate ready");
+  const sessionNotice = notice(page, "Session estimate ready");
+  await expect(mealNotice).toHaveAttribute("data-mounted", "true");
+  await expect(sessionNotice).toHaveAttribute("data-mounted", "true");
+  // These two asked for their close button, so it stays in view.
+  await expect(mealNotice.getByRole("button", { name: "Close toast" })).toBeVisible();
+
+  // Sideways is no swipe for a popup at the top, and no tap either.
+  const mealTitle = mealNotice.getByText("Meal estimate ready", { exact: true });
+  // Hovered first, so the press lands once the popups have settled.
+  await mealTitle.hover();
+  const box = (await mealTitle.boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect(mealNotice).toHaveAttribute("data-swiping", "false");
+  await expect(mealNotice).toHaveAttribute("data-removed", "false");
+
+  await mealTitle.click();
+  await expect(mealNotice).toHaveCount(0);
+  await expect(section(page, "Progress")).toHaveAttribute("aria-current", "page");
+  await expect(sessionNotice).toBeVisible();
+  // Its own button still opens what it says.
+  await sessionNotice.getByRole("button", { name: "View session" }).click();
+  await expect(sessionNotice).toHaveCount(0);
+  await expect(page.getByLabel("Session", { exact: true })).toHaveValue(workout.title);
+  // Sent away, the meal's answer is still on its draft.
+  await section(page, "Meal").click();
+  await expect(page.getByLabel("Calories (kcal)")).toHaveValue("600");
+});

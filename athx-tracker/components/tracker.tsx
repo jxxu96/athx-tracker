@@ -13,7 +13,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Toaster } from "@/components/ui/sonner";
+import { Popups, withCloseButton } from "@/components/popups";
 import { Button } from "@/components/ui/button";
 import { Overview } from "@/components/today/overview";
 import { WorkoutForm } from "@/components/workout/workout-form";
@@ -434,7 +434,7 @@ export function Tracker({
       id: "session-estimate",
       description: error ?? "Review the filled fields before saving.",
       duration: Infinity,
-      closeButton: true,
+      ...withCloseButton,
       action: { label: "View session", onClick: () => navigate("session") },
     };
     if (error) toast.error("Session estimate failed", options);
@@ -452,7 +452,7 @@ export function Tracker({
         id: `meal-estimate-${slot.draftId}`,
         description: `${called} · ${error ?? "Review the filled fields before saving."}`,
         duration: Infinity,
-        closeButton: true,
+        ...withCloseButton,
         action: { label: "View meal", onClick: () => viewMeal(slot.draftId) },
       };
       if (error) toast.error("Meal estimate failed", options);
@@ -951,7 +951,7 @@ export function Tracker({
       id: "background-estimate",
       description: names.join(", "),
       duration: Infinity,
-      closeButton: true,
+      ...withCloseButton,
       // Two records for one meal logged for both athletes: the Log shows both.
       action: filled.length === 1
         ? { label: "View meal", onClick: () => openEdit(filled[0]) }
@@ -1103,7 +1103,7 @@ export function Tracker({
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col">
-      <Toaster position="top-center" expand />
+      <Popups position="top-center" expand />
       {partnerStar}
       {/* Only an estimator of your own has a Claude sign-in to run out. */}
       {queueReady && <LoginExpiryAlert />}
