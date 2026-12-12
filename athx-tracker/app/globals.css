@@ -431,3 +431,15 @@ button[data-athlete-outline="gators"] {
     display: none;
   }
 }
+
+/* Every popup has a close button for a tap to press (components/popups.tsx);
+   only one that asks for it shows it. */
+[data-sonner-toast] [data-close-button]:not(.athx-close-shown) {
+  display: none !important;
+}
+
+/* Every popup has a close button for a tap to press (components/popups.tsx);
+   only one that asks for it shows it. */
+[data-sonner-toast] [data-close-button]:not(.athx-close-shown) {
+  display: none !important;
+}

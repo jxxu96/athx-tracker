@@ -500,6 +500,11 @@ test("a best saved on the other phone flashes a star and a popup the next time t
   await expect(page.locator("[data-shooting-star]")).toHaveCount(1);
   // The star crosses once and is gone.
   await expect(page.locator("[data-shooting-star]")).toHaveCount(0, { timeout: 5_000 });
+  // No close button in view, and a tap sends it away.
+  const popup = page.locator("[data-sonner-toast]").filter({ hasText: "Hippos new PR" });
+  await expect(popup.getByRole("button", { name: "Close toast" })).toBeHidden();
+  await popup.click();
+  await expect(popup).toHaveCount(0);
   // Told once.
   await reopen(page);
   await expect(page.getByText("Hippos new PR", { exact: true })).toHaveCount(0);
