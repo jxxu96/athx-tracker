@@ -1,7 +1,7 @@
 "use client";
 
 import { dayToDate, daysBetween, formatDay } from "@/lib/client";
-import { ATHLETES, formatWeight, type WeightUnit } from "@/lib/domain";
+import { ATHLETES, formatTime, formatWeight, type WeightUnit } from "@/lib/domain";
 import { RACE_ATHLETES } from "@/lib/race";
 import {
   DUE_DAYS,
@@ -24,6 +24,7 @@ import {
   type WeekCount,
   type WeekTable,
 } from "@/lib/running-order";
+import type { StationBest, StationBests } from "@/lib/station-bests";
 
 /** Each zone's steps with their place in the whole day, 1 to 12. */
 const NUMBERED = RUNNING_ORDER.map((zone, index) => {
@@ -130,6 +131,27 @@ function Week({ count, color, today }: { count: WeekCount; color: string; today:
   );
 }
 
+/**
+ * The quickest one of you has done a MetCon X station, all of it at race
+ * weight. The day it was done is on hover and read out; a dash until there
+ * is one.
+ */
+function Best({ best, today }: { best: StationBest | undefined; today: string }) {
+  const day = best ? formatDay(best.day, today) : null;
+  return (
+    <span
+      data-best={best ? best.seconds : ""}
+      title={best ? `Best ${formatTime(best.seconds)}, ${day}` : undefined}
+      className="mt-0.5 block px-1.5 text-[11px] leading-4 whitespace-nowrap tabular-nums text-muted-foreground"
+    >
+      <span aria-hidden="true">
+        Best <span className="font-medium text-foreground">{best ? formatTime(best.seconds) : "—"}</span>
+      </span>
+      <span className="sr-only">{best ? `Best time ${formatTime(best.seconds)}, ${day}` : "No best time yet"}</span>
+    </span>
+  );
+}
+
 /** The folded line: how many workouts each of you has let go red. */
 export function runningOrderLine(seen: SeenTable, today: string) {
   const counts = RACE_ATHLETES.map((athlete) => ({ athlete, stale: staleCount(seen, athlete, today) }));
@@ -143,16 +165,19 @@ export function runningOrderLine(seen: SeenTable, today: string) {
  * Race day, every workout in the order it is run, with what each asks of
  * each of you and when each of you last did it: green within FRESH_DAYS,
  * yellow within DUE_DAYS, red past that or never. The lifts, the run and the
- * rows also count the last WEEK_DAYS against twice.
+ * rows also count the last WEEK_DAYS against twice, and each MetCon X station
+ * shows the quickest each of you has done it.
  */
 export function RunningOrder({
   seen,
   week,
+  bests,
   today,
   unit,
 }: {
   seen: SeenTable;
   week: WeekTable;
+  bests: StationBests;
   today: string;
   unit: WeightUnit;
 }) {
@@ -226,6 +251,7 @@ export function RunningOrder({
                         {step.per ?? ""}
                       </span>
                     ) : null}
+                    {zone.key === "metcon" ? <Best best={bests[athlete][step.name]} today={today} /> : null}
                   </td>
                 ))}
               </tr>
@@ -261,6 +287,9 @@ export function RunningOrder({
           not
         </span>
         <span>· aim {TIMES_A_WEEK}×</span>
+      </p>
+      <p className="mt-1.5 text-[11px] text-muted-foreground">
+        Best: your quickest at a MetCon X station, all of its work at race weight
       </p>
     </>
   );
