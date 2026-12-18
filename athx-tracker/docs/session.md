@@ -63,25 +63,33 @@
   so 2530 reads 25:30 (`typedClock` in `lib/domain.ts`).
   **Describe your workout** accepts typed text or browser dictation and uses the
   same subscription-backed estimator as meals to fill an editable draft.
-  Numbers joined by x read by position: two are **reps x weight**, one set
-  (`5x165` is 5 reps at 165), and three are **sets x reps x weight**
-  (`3x5x135` is 3 sets of 5 at 135). This holds for every lift but the
-  pull-up, which is unweighted unless a weight is stated: `pull-ups 3x8` is 3
-  sets of 8 at bodyweight, whatever order the rest of the description keeps,
-  while `pull-ups 3x8x25` or `pull-ups 3x8 at 25 lb` is weighted. For another
-  unweighted lift write `3x8 bodyweight` or `3 sets of 8`. A weight given
-  apart from the x, as in
-  `1 x 2 at 185 lb`, makes the two numbers sets x reps, and a weight unit marks
-  its number as the weight wherever it sits (`60 kg x 8` is 8 reps at 60 kg).
-  Two numbers never read as more than 30 reps when the other way round gives
-  30 or fewer, so `70x4` is 4 reps at 70. A description keeps one order: once a
-  unit or that 30-rep limit shows its pairs are weight x reps (`80kgx5`,
-  `70x4`), the rest read that way too, so `20x10` beside them is 10 reps at 20.
-  Three numbers never read as more than 10 sets when the first is the
-  largest: the first is then the weight and the rest are sets x reps, so
-  `30x7x8` is 7 sets of 8 at 30, while `4x20x15` stays 4 sets of 20 at 15. A
-  unit on one of three (`30 kg x 7 x 8`) does the same, and a description
-  keeps that order, so `8x3x5` beside `30x7x8` is 3 sets of 5 at 8.
+  Numbers joined by x read by position, in the order the athlete writes them.
+  Hippos writes **reps x weight** for two (`5x165` is 5 reps at 165, one set)
+  and **sets x reps x weight** for three (`3x5x135` is 3 sets of 5 at 135).
+  Gators writes **weight x reps** for two (`165x5` is 5 reps at 165) and
+  **weight x sets x reps** for three (`135x3x5` is 3 sets of 5 at 135). Work
+  named for Gators, or described with Gators the only athlete chosen, reads
+  Gators's way; everything else, work shared by both included, reads
+  Hippos's way, and the notes say so when shared numbers would read the other
+  way for Gators. Pull-ups, push-ups, dips and burpees are unweighted unless
+  a weight is stated: `pull-ups 3x8` or `push-ups 3x40` is sets x reps at
+  bodyweight for either of you, whatever order the rest keeps, while
+  `pull-ups 3x8x25` or `pull-ups 3x8 at 25 lb` is weighted. A weight given
+  apart from the x, as in `1 x 2 at 185 lb`, makes the two numbers sets x
+  reps, and a weight unit marks its number as the weight wherever it sits
+  (`60 kg x 8` is 8 reps at 60 kg). Size settles what order does not: reps
+  never read as more than 30 or sets as more than 10 when another reading
+  stays within both, and a number above 45 is the weight, so `70x4` is 4
+  reps at 70 for Hippos, `5x165` is 5 reps at 165 for Gators, and
+  `30x7x8` is 7 sets of 8 at 30 for either; `4x20x15` stays 4 sets of 20 at
+  15 for Hippos. On a deadlift, squat or bench (back and front squat, flat
+  and incline bench) the weight is the larger number and never under an
+  empty bar (45 lb, 20 kg): `squat 5x100` and `squat 100x5` are both 5 reps
+  at 100, and `deadlift 3x5` is 3 sets of 5 with the weight left blank. A
+  description keeps one order: once a unit or size shows one athlete's work
+  is in the other's order (`80kgx5` or `70x4` from Hippos, `5x165` from
+  Gators), the rest of that work reads that way too, so `20x10` beside
+  `70x4` is 10 reps at 20, and `8x3x5` beside `30x7x8` is 3 sets of 5 at 8.
   An omitted unit follows a unit stated for the session, such as `all kg`, and
   otherwise the lb/kg switch; that unit never says which number is the
   weight. Sets that differ, such as
