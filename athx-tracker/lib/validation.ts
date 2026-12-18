@@ -243,6 +243,15 @@ export const requestSchema = z.object({
   done: z.literal(true).optional(),
 }).strict();
 export const recordSchema = z.union([workoutSchema, mealSchema, bodyweightSchema, energySchema, requestSchema]);
+/**
+ * A change to one request, applied to it as the server holds it
+ * (`lib/request-change.ts`): its wording, whether it is done, or both.
+ */
+export const requestChangeSchema = z.object({
+  id: z.string().uuid(),
+  text: requestSchema.shape.text.optional(),
+  done: z.boolean().optional(),
+}).strict().refine((change) => change.text !== undefined || change.done !== undefined);
 const pastTargetsSchema = z.array(z.object({ until: daySchema, macros: macroSchema }).strict())
   .max(TARGET_HISTORY_LIMIT);
 const birthYear = z.union([z.literal(0), z.number().int().min(1900).max(2100)]);

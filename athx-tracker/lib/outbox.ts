@@ -1,4 +1,5 @@
 import type { RecordItem } from "./domain.ts";
+import { applyRequestChange, mergeRequestChanges, type RequestChange } from "./request-change.ts";
 
 /**
  * Saves and deletes the server has not had yet, kept on the phone until it
@@ -13,6 +14,11 @@ import type { RecordItem } from "./domain.ts";
 export type OutboxEntry =
   | { seq: number; op: "save"; record: RecordItem; error?: string }
   | { seq: number; op: "delete"; id: string; error?: string }
+  /**
+   * A change to a request the server already has: only what changed, so the
+   * server applies it to the request as it stands there when it is sent.
+   */
+  | { seq: number; op: "change"; id: string; change: RequestChange; error?: string }
   /**
    * A meal's photos for its background estimate, under the id its records
    * point to as photoSet, with those records' ids. Only the list is here: the
@@ -74,6 +80,29 @@ export function enqueueSave(entries: OutboxEntry[], record: RecordItem): OutboxE
  */
 export function enqueueDelete(entries: OutboxEntry[], id: string): OutboxEntry[] {
   return [...entries.filter((entry) => idOf(entry) !== id), { seq: next(entries), op: "delete", id }];
+}
+
+/**
+ * A request changed while the server cannot be reached. One still waiting to
+ * be saved whole takes the change into that save, since the server has
+ * nothing yet to apply it to. Otherwise it joins any change already waiting
+ * for that request, the later winning field by field. One waiting to be
+ * deleted stays deleted.
+ */
+export function enqueueChange(entries: OutboxEntry[], id: string, change: RequestChange): OutboxEntry[] {
+  const waiting = entries.find((entry) => idOf(entry) === id);
+  if (waiting?.op === "delete") return entries;
+  if (waiting?.op === "save")
+    return waiting.record.kind === "request" ? enqueueSave(entries, applyRequestChange(waiting.record, change)) : entries;
+  return [
+    ...entries.filter((entry) => idOf(entry) !== id),
+    {
+      seq: next(entries),
+      op: "change",
+      id,
+      change: waiting?.op === "change" ? mergeRequestChanges(waiting.change, change) : change,
+    },
+  ];
 }
 
 /** A meal's photos, to send ahead of the records listed. */
@@ -138,6 +167,10 @@ export function applyOutbox(records: readonly RecordItem[], entries: readonly Ou
   for (const entry of entries) {
     if (entry.op === "delete") out = out.filter((record) => record.id !== entry.id);
     else if (entry.op === "save") out = [entry.record, ...out.filter((record) => record.id !== entry.record.id)];
+    else if (entry.op === "change")
+      out = out.map((record) =>
+        record.id === entry.id && record.kind === "request" ? applyRequestChange(record, entry.change) : record,
+      );
   }
   return out;
 }

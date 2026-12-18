@@ -8,18 +8,20 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { REQUEST_TEXT_LIMIT, clockTime, type FeatureRequest, type RecordItem } from "@/lib/domain";
 import { formatDay, isRequest, newId, sortRecords } from "@/lib/client";
+import type { RequestChange } from "@/lib/request-change";
 
 /**
- * A request's wording changed where it stands. Its day, its time and whether
- * it is done stay as they were, so it keeps its place in the list.
+ * A request's wording changed where it stands. Only the wording is sent, so
+ * its day, its time and whether it is done stay as the server has them, and
+ * it keeps its place in the list.
  */
 function RequestEditor({
   record,
-  onSave,
+  onChange,
   onCancel,
 }: {
   record: FeatureRequest;
-  onSave: (record: FeatureRequest) => Promise<void>;
+  onChange: (id: string, change: RequestChange) => Promise<void>;
   onCancel: () => void;
 }) {
   const fieldId = useId();
@@ -33,8 +35,7 @@ function RequestEditor({
     if (text === record.text) return onCancel();
     setSaving(true);
     try {
-      // The record as it is now, so a Done marked on the other phone meanwhile stays.
-      await onSave({ ...record, text });
+      await onChange(record.id, { text });
       onCancel();
     } catch {
       // The tracker has already said why. What was typed stays.
@@ -83,7 +84,7 @@ function RequestList({
   onPending,
   onEditing,
   onMark,
-  onSave,
+  onChange,
   onDelete,
 }: {
   items: FeatureRequest[];
@@ -94,7 +95,7 @@ function RequestList({
   onPending: (id: string) => void;
   onEditing: (id: string) => void;
   onMark: (record: FeatureRequest, finished: boolean) => void;
-  onSave: (record: FeatureRequest) => Promise<void>;
+  onChange: (id: string, change: RequestChange) => Promise<void>;
   onDelete: (id: string) => void;
 }) {
   return (
@@ -102,7 +103,7 @@ function RequestList({
       {items.map((record) => (
         <li key={record.id} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
           {editing === record.id ? (
-            <RequestEditor record={record} onSave={onSave} onCancel={() => onEditing("")} />
+            <RequestEditor record={record} onChange={onChange} onCancel={() => onEditing("")} />
           ) : (
             <>
               <div className="min-w-0 flex-1">
@@ -181,11 +182,13 @@ export function RequestLog({
   records,
   today,
   onSave,
+  onChange,
   onDelete,
 }: {
   records: RecordItem[];
   today: string;
   onSave: (record: FeatureRequest) => Promise<void>;
+  onChange: (id: string, change: RequestChange) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }) {
   const fieldId = useId();
@@ -223,10 +226,8 @@ export function RequestLog({
   async function mark(record: FeatureRequest, finished: boolean) {
     setBusy(record.id);
     try {
-      const next: FeatureRequest = { ...record };
-      if (finished) next.done = true;
-      else delete next.done;
-      await onSave(next);
+      // Only whether it is done, so wording changed on the other phone stays.
+      await onChange(record.id, { done: finished });
     } catch {
       // Left as it was.
     } finally {
@@ -305,7 +306,7 @@ export function RequestLog({
               onPending={confirmDelete}
               onEditing={edit}
               onMark={mark}
-              onSave={onSave}
+              onChange={onChange}
               onDelete={remove}
             />
           ) : null}
@@ -321,7 +322,7 @@ export function RequestLog({
                 onPending={confirmDelete}
                 onEditing={edit}
                 onMark={mark}
-                onSave={onSave}
+                onChange={onChange}
                 onDelete={remove}
               />
             </div>

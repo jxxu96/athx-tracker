@@ -22,6 +22,7 @@ import {
 } from "@/lib/domain";
 import type { BodyweightHistory } from "@/lib/bodyweight";
 import { addDays, isWorkout, weekStart } from "@/lib/client";
+import type { RequestChange } from "@/lib/request-change";
 import type { JournalSummary } from "@/lib/summary";
 
 function Panel({
@@ -65,6 +66,7 @@ export function Overview({
   onCheckIn,
   onClearCheckIn,
   onSaveRequest,
+  onChangeRequest,
   onDeleteRequest,
   shortcutsEnabled = false,
 }: {
@@ -85,6 +87,7 @@ export function Overview({
   onClearCheckIn: (id: string) => Promise<void>;
   /** An idea added or marked done on the request log. */
   onSaveRequest: (record: FeatureRequest) => Promise<void>;
+  onChangeRequest: (id: string, change: RequestChange) => Promise<void>;
   onDeleteRequest: (id: string) => Promise<void>;
   shortcutsEnabled?: boolean;
 }) {
@@ -238,6 +241,7 @@ export function Overview({
         records={records}
         today={today}
         onSave={onSaveRequest}
+        onChange={onChangeRequest}
         onDelete={onDeleteRequest}
       />
     </div>
