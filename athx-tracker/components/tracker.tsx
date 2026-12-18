@@ -32,6 +32,7 @@ import { useLoggingFor, type LoggingFor } from "@/hooks/use-logging-for";
 import { usePartnerBests } from "@/hooks/use-partner-bests";
 import { Countdown } from "@/components/countdown";
 import { ThemeSync } from "@/components/theme-toggle";
+import { SlideThumb } from "@/components/slide-thumb";
 import { DraftBoundary } from "@/components/draft-boundary";
 import { Drafts } from "@/components/drafts";
 import { HeldDraft } from "@/components/held-draft";
@@ -53,12 +54,13 @@ import { athleteOutline } from "@/lib/athlete-outline";
 import { bodyweightHistory } from "@/lib/bodyweight";
 import { bestLine, type NewBest } from "@/lib/bests";
 import { markSavedHere } from "@/lib/partner-bests";
-import { api, isMeal, isWorkout, message, newId, sortRecords } from "@/lib/client";
+import { api, isMeal, isRequest, isWorkout, message, newId, sortRecords } from "@/lib/client";
 import { draftsElsewhere, refreshElsewhere, releaseWhenCached } from "@/lib/draft-locks";
 import {
   applyOutbox,
   changeOutbox,
   changesWaiting,
+  enqueueChange,
   enqueueDelete,
   enqueueSave,
   outboxSnapshot,
@@ -71,6 +73,7 @@ import {
   withdrawSave,
 } from "@/lib/outbox";
 import { sendWaitingPhotos } from "@/lib/photo-outbox";
+import { applyRequestChange, mergeRequestChanges, type RequestChange } from "@/lib/request-change";
 import { journalSummary, type JournalSummary } from "@/lib/summary";
 import { heldFrom as sliceHeldFrom } from "@/lib/session-calendar";
 import { OPEN_SETUP } from "@/lib/setup-link";
@@ -159,6 +162,17 @@ function postRecord(record: RecordItem) {
     signal: timeout(SAVE_TIMEOUT_MS),
   });
 }
+
+/** Only what changed on a request, applied by the server to the one it holds. */
+function patchRequest(id: string, change: RequestChange) {
+  return api<{ record: FeatureRequest }>("/api/records", {
+    method: "PATCH",
+    body: JSON.stringify({ id, ...change }),
+    signal: timeout(SAVE_TIMEOUT_MS),
+  });
+}
+
+const gone = (error: unknown) => (error as { status?: number }).status === 404;
 
 function deleteRecord(id: string) {
   return api<{ ok: true }>("/api/records", {
@@ -885,6 +899,40 @@ export function Tracker({
     }
   }, [persist]);
 
+  /**
+   * A request's new wording, or Done or Reopen, sent as only what changed, so
+   * the server applies it to the request as it stands there and what the
+   * other phone changed meanwhile is kept. One still waiting to be saved
+   * whole takes the change into that save instead. One deleted on the other
+   * phone is refused rather than brought back, and goes from this one too.
+   */
+  const changeRequest = useCallback(async (id: string, change: RequestChange) => {
+    const waiting = outboxSnapshot().find((entry) => (entry.op === "save" ? entry.record.id : entry.id) === id);
+    if (waiting?.op === "save" && waiting.record.kind === "request")
+      return saveRequest(applyRequestChange(waiting.record, change));
+    const earlier = waiting?.op === "change" ? waiting : undefined;
+    try {
+      const { record } = await patchRequest(id, earlier ? mergeRequestChanges(earlier.change, change) : change);
+      if (earlier) changeOutbox((entries) => settle(entries, earlier.seq));
+      keep([record]);
+    } catch (error) {
+      if (retryable(error)) {
+        changeOutbox((entries) => enqueueChange(entries, id, change));
+        // Here as well as waiting, so it still shows once the change is sent.
+        setRecords((current) =>
+          current.map((item) => (item.id === id && isRequest(item) ? applyRequestChange(item, change) : item)));
+        toast("Saved on this phone", { description: waitingReason(error), icon: <CloudOff className="size-4" /> });
+        return;
+      }
+      if (gone(error)) {
+        if (earlier) changeOutbox((entries) => settle(entries, earlier.seq));
+        setRecords((current) => current.filter((item) => item.id !== id));
+      }
+      toast.error(message(error));
+      throw error;
+    }
+  }, [keep, saveRequest]);
+
   const remove = useCallback(async (id: string) => {
     let reason: string;
     try {
@@ -926,11 +974,18 @@ export function Tracker({
             continue;
           }
           if (entry.op === "save") bests.push(...((await postRecord(entry.record)).newBests ?? []));
+          else if (entry.op === "change") keep([(await patchRequest(entry.id, entry.change)).record]);
           else await deleteRecord(entry.id);
           changeOutbox((entries) => settle(entries, entry.seq));
           sent += 1;
         } catch (error) {
           if (retryable(error)) break;
+          // Its request was deleted meanwhile: there is nothing left to change.
+          if (entry.op === "change" && gone(error)) {
+            changeOutbox((entries) => settle(entries, entry.seq));
+            setRecords((current) => current.filter((item) => item.id !== entry.id));
+            continue;
+          }
           if (entry.op !== "photos") changeOutbox((entries) => refuse(entries, entry.seq, message(error)));
         }
       }
@@ -942,7 +997,7 @@ export function Tracker({
       announceBests(bests);
     }
     return sent;
-  }, [announceBests]);
+  }, [announceBests, keep]);
 
   /** Back to the app, or back online: send what waits, then fetch what the other phone logged. */
   const catchUp = useCallback(async (force = false) => {
@@ -1187,8 +1242,10 @@ export function Tracker({
           <div
             role="group"
             aria-label="Logging for"
-            className="flex rounded-full bg-muted p-0.5"
+            className="relative isolate flex rounded-full bg-muted p-0.5"
           >
+            {/* The ring of whoever is chosen slides with it. */}
+            <SlideThumb {...athleteOutline(who, "background")} />
             {(["hippos", "gators", "both"] as const).map((key) => (
               <button
                 key={key}
@@ -1217,8 +1274,9 @@ export function Tracker({
           <div
             role="group"
             aria-label="Weight unit"
-            className="flex shrink-0 rounded-full bg-muted p-0.5"
+            className="relative isolate flex shrink-0 rounded-full bg-muted p-0.5"
           >
+            <SlideThumb />
             {(["lb", "kg"] as const).map((option) => (
               <button
                 key={option}
@@ -1292,6 +1350,7 @@ export function Tracker({
             onCheckIn={checkIn}
             onClearCheckIn={remove}
             onSaveRequest={saveRequest}
+            onChangeRequest={changeRequest}
             onDeleteRequest={remove}
             shortcutsEnabled={shortcutsEnabled}
           />
@@ -1453,16 +1512,24 @@ export function Tracker({
         aria-label="Sections"
         className="sticky bottom-0 z-20 grid grid-cols-5 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       >
+        {/* A box around the current tab's icon and name, which slides to the
+            next. The same size on every tab, and a little narrower than the
+            fifth of a 320 px phone, so "Progress" fits inside it. Setup is
+            in the header, and while it is open the box fades out. Sticky
+            and z-20, the bar is already the box's positioned layer. */}
+        <SlideThumb className="rounded-2xl border bg-muted shadow-none" />
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
             onClick={() => navigate(id)}
             aria-current={tab === id ? "page" : undefined}
-            className="flex h-[var(--nav-row)] flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors aria-[current]:text-foreground"
+            className="flex h-[var(--nav-row)] items-center justify-center text-[11px] font-medium text-muted-foreground transition-colors aria-[current]:text-foreground"
           >
-            <Icon className="size-5" />
-            {label}
+            <span data-slide-hug className="flex w-[calc(100%-0.5rem)] max-w-20 flex-col items-center gap-1 py-1.5">
+              <Icon className="size-5" />
+              {label}
+            </span>
           </button>
         ))}
       </nav>

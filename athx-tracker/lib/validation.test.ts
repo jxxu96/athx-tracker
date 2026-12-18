@@ -4,6 +4,7 @@ import {
   estimateRequestSchema,
   estimateSchema,
   recordSchema,
+  requestChangeSchema,
   settingsSchema,
   workoutSchema,
 } from "./validation.ts";
@@ -497,4 +498,17 @@ test("a meal keeps the key of the words it was estimated from, but not while it 
 test("an estimate can ask to skip a past meal described the same way", () => {
   assert.ok(ok(estimateRequestSchema, { description: "oats", fresh: true }));
   assert.ok(!ok(estimateRequestSchema, { description: "oats", fresh: false }));
+});
+
+test("a request's change is its wording, whether it is done, or both, and nothing else", () => {
+  const id = "3f1a5f2e-9c4b-4d7a-8e21-6b0c9d5a1234";
+  assert.ok(ok(requestChangeSchema, { id, text: "New wording" }));
+  assert.ok(ok(requestChangeSchema, { id, done: false }));
+  assert.ok(ok(requestChangeSchema, { id, text: "New wording", done: true }));
+  assert.equal(requestChangeSchema.parse({ id, text: "  padded  " }).text, "padded");
+  assert.ok(!ok(requestChangeSchema, { id }));
+  assert.ok(!ok(requestChangeSchema, { id, text: "   " }));
+  assert.ok(!ok(requestChangeSchema, { id, text: "x".repeat(501) }));
+  assert.ok(!ok(requestChangeSchema, { id, day: "2026-12-01", text: "x" }));
+  assert.ok(!ok(requestChangeSchema, { id: "not-an-id", done: true }));
 });

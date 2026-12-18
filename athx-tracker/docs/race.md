@@ -118,9 +118,23 @@ that filled for each day used to stand there, which said how often but not when,
 three squats on three days in a row looked the same as three spread over the week.
 The SkiErg and MetCon X's other stations are not counted.
 
-The phone holds only the recent slice, so the server works the last times and the
-week's days out over the whole journal (`journalSummary`). The phone still answers
+Each MetCon X station also shows each athlete's best (`stationBests` in
+`lib/station-bests.ts`): the quickest time they have logged for all of that
+station's race work, no more and no less, in its own unit (40 cal, 30 reps,
+60 m). A station done in part is not the same work, so half the row, or a 30 m
+carry in pairs, is not a best at it. It is done at race weight or heavier, as the
+race-day estimate reads race weight (`raceLoad`, so 15 lb is Hippos' 7.5 kg), and
+a time with no load recorded is taken as it stands, as the estimate takes it.
+Solo and pairs, MetCon and Mixed all count, on or before today. A Both session
+counts for neither of you, since a time cannot say whose it is, and the opening
+and closing rows are each their own, since the first is fresh and the last comes
+after the circuit. At the same time, the first day it was done is the day shown.
+Progress's ATHX benchmarks keep solo, pairs and each load apart; this is one
+figure across them.
+
+The phone holds only the recent slice, so the server works the last times, the
+week's days and the bests out over the whole journal (`journalSummary`). The phone still answers
 for the days it holds whole, so a session saved or deleted on it shows at once
-(`seenTable`, `weekTable`). Without the server's answer, a week that reaches past
+(`seenTable`, `weekTable`, `stationBestTable`). Without the server's answer, a week that reaches past
 the slice shows the phone's count with a "+", as at least that many, and the days
 it cannot vouch for are faint on the strip rather than rings.

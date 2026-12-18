@@ -10,6 +10,7 @@ import { RunningOrder, runningOrderLine } from "@/components/today/running-order
 import { SessionCalendar } from "@/components/today/session-calendar";
 import { daysTrained } from "@/lib/session-calendar";
 import { lastDone, seenTable, weekDays, weekTable } from "@/lib/running-order";
+import { stationBestTable, stationBests } from "@/lib/station-bests";
 import {
   ATHLETES,
   type EnergyCheckIn,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/domain";
 import type { BodyweightHistory } from "@/lib/bodyweight";
 import { addDays, isWorkout, weekStart } from "@/lib/client";
+import type { RequestChange } from "@/lib/request-change";
 import type { JournalSummary } from "@/lib/summary";
 
 function Panel({
@@ -65,6 +67,7 @@ export function Overview({
   onCheckIn,
   onClearCheckIn,
   onSaveRequest,
+  onChangeRequest,
   onDeleteRequest,
   shortcutsEnabled = false,
 }: {
@@ -85,6 +88,7 @@ export function Overview({
   onClearCheckIn: (id: string) => Promise<void>;
   /** An idea added or marked done on the request log. */
   onSaveRequest: (record: FeatureRequest) => Promise<void>;
+  onChangeRequest: (id: string, change: RequestChange) => Promise<void>;
   onDeleteRequest: (id: string) => Promise<void>;
   shortcutsEnabled?: boolean;
 }) {
@@ -108,6 +112,10 @@ export function Overview({
   const week = useMemo(
     () => weekTable(weekDays(records, today), figures.weekDays, heldFrom, today),
     [records, today, figures.weekDays, heldFrom],
+  );
+  const bests = useMemo(
+    () => stationBestTable(stationBests(records, today), figures.stationBests, heldFrom),
+    [records, today, figures.stationBests, heldFrom],
   );
 
   // The days to go are in the header now. Fuel is what gets checked most, so
@@ -141,7 +149,7 @@ export function Overview({
         mini={runningOrderLine(seen, today)}
         defaultOpen={false}
       >
-        <RunningOrder seen={seen} week={week} today={today} unit={unit} />
+        <RunningOrder seen={seen} week={week} bests={bests} today={today} unit={unit} />
       </Panel>
 
       <Panel
@@ -227,6 +235,7 @@ export function Overview({
         records={records}
         today={today}
         onSave={onSaveRequest}
+        onChange={onChangeRequest}
         onDelete={onDeleteRequest}
       />
     </div>

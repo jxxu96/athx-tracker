@@ -12,7 +12,10 @@
   two rows, the last 7 days as a strip, today last: a dot over each day's
   initial, filled in your colour on the days you did it, so when shows as well
   as how often, with the count beside it against twice a week. Hover names the
-  days, and a screen reader reads them out. See [The
+  days, and a screen reader reads them out. Under each of the seven MetCon X
+  stations, your best: the quickest each of you has done all of that
+  station, at race weight or heavier, such as "Best 1:35", with the day on
+  hover; a dash until there is one. See [The
   running order](race.md#the-running-order). Then the days each of you trained this week and over the last 7 days against the
   weekly target of training days (two sessions on one day count once), and
   under them the last 7 days as a strip, a dot for each session in
@@ -52,7 +55,15 @@
   the whole-session estimate when the stations support one. Under that is a
   request log for features and ideas:
   shared between the two of you, kept with the journal, and not listed in the
-  Log. Mark one done when it has been dealt with, or delete it.
+  Log. Mark one done when it has been dealt with, or delete it. The pencil
+  beside it opens its wording where it stands, to change without deleting it
+  and writing it again; it keeps its day, its time and whether it is done.
+  Escape or Cancel leaves it as it was. New wording, Done and Reopen each send
+  only what changed (`PATCH /api/records`, `lib/request-change.ts`), and the
+  server applies it to the request as it holds it, so wording saved on one
+  phone keeps a Done marked on the other meanwhile, and the other way round.
+  A request deleted on the other phone while this one edits it is not brought
+  back: the save says it has been deleted, and it goes from this phone too.
   Tap any box away from its buttons to fold it to one line, such as this
   week's counts, and see what is under it; tap again to open it. The running
   order, the sessions and the requests open folded to their line, since they

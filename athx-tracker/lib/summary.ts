@@ -12,6 +12,7 @@ import {
 import { proteinWeeks, type ProteinWeek } from "./protein-week.ts";
 import { raceEstimate, raceStart } from "./race.ts";
 import { lastDone, weekDays, type LastDone, type WeekDays } from "./running-order.ts";
+import { stationBests, type StationBests } from "./station-bests.ts";
 
 /**
  * The figures that need the whole journal: the race-day estimate, Progress,
@@ -46,6 +47,11 @@ export type JournalSummary = {
    * running order counts against twice a week. Older summaries omit it.
    */
   weekDays?: WeekDays;
+  /**
+   * The quickest each of you has done each MetCon X station, which the
+   * running order shows under it. Older summaries omit it.
+   */
+  stationBests?: StationBests;
 };
 
 export function journalSummary(
@@ -81,5 +87,6 @@ export function journalSummary(
     },
     lastDone: lastDone(records, today),
     weekDays: weekDays(records, today),
+    stationBests: stationBests(records, today),
   };
 }

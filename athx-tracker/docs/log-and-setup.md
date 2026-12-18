@@ -55,6 +55,14 @@ it last logged for, and on Hippos until it has chosen (`hooks/use-logging-for.ts
 Each browser tab then keeps its own, so a meal for Gators started in a
 second tab does not move one for Hippos in the first.
 
+Every switch on a grey track (who you are logging for, lb/kg, the theme,
+Fuel's range and presets, the calendar's Week or Month, a distance unit) marks
+its choice with a pill that slides to the one tapped, carrying Hippos's or
+Gators's ring with it in the header. The bottom bar draws a box around the
+current tab's icon and name that slides the same way, and fades out while
+Setup is open. With reduced motion set on the phone they move without sliding
+(`components/slide-thumb.tsx`).
+
 ## Popups
 
 Popups come in at the top, just under the header, so its switches stay in

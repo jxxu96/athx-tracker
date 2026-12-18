@@ -8,7 +8,11 @@ phone comes back online, every minute while anything waits, and the next time th
 app opens. Records carry ids made on the phone and the server upserts on them, so
 sending one twice is harmless. A delete waits the same way, and so do the photos
 of a meal saved to be estimated in the background, which go ahead of it and are
-kept in IndexedDB until they are sent; they are not counted as a change of their own. One the server turns
+kept in IndexedDB until they are sent; they are not counted as a change of their own. A
+request's new wording, Done or Reopen waits as only what changed, joined with
+any change to it already waiting, and is applied to the request as the server
+holds it when it is sent; one whose request was deleted meanwhile is dropped.
+A request still waiting to be saved whole takes the change into that save. One the server turns
 down for good is set aside, marked with the reason, for an edit or a delete. What
 waits is kept in browser storage; a phone that refuses storage keeps it until the
 app closes. The whole-journal figures catch up once it is sent.

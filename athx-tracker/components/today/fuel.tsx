@@ -5,6 +5,7 @@ import { Flame } from "lucide-react";
 import { CalorieBar, FUEL_OVER_HATCH, type CalorieSlice } from "@/components/today/calorie-bar";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { SetupLink } from "@/components/setup-link";
+import { SlideThumb } from "@/components/slide-thumb";
 import { Input } from "@/components/ui/input";
 import { ATHLETES, type Macros, type RecordItem, type Settings } from "@/lib/domain";
 import { bodyweightOn, type BodyweightHistory } from "@/lib/bodyweight";
@@ -457,8 +458,9 @@ export function Fuel({
       <div
         role="group"
         aria-label="Fuel range"
-        className="mb-3 grid grid-cols-2 rounded-xl bg-muted p-0.5 min-[420px]:grid-cols-6 min-[420px]:rounded-full"
+        className="relative isolate mb-3 grid grid-cols-2 rounded-xl bg-muted p-0.5 min-[420px]:grid-cols-6 min-[420px]:rounded-full"
       >
+        <SlideThumb />
         {SPANS.map((item) => (
           <button
             key={item.id}
@@ -498,7 +500,8 @@ export function Fuel({
             Custom window
           </label>
           {custom ? (
-            <div role="group" aria-label="Custom window presets" className="grid w-fit grid-cols-6 rounded-full bg-muted p-0.5">
+            <div role="group" aria-label="Custom window presets" className="relative isolate grid w-fit grid-cols-6 rounded-full bg-muted p-0.5">
+              <SlideThumb />
               {FUEL_PRESETS.map((preset) => {
                 const range = fuelPresetWindow(preset.id, today);
                 return (
