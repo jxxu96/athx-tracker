@@ -153,6 +153,46 @@ test("every race workout is in order, with each of your loads and when you last 
   await expect(card(page)).toContainText("Not done in 14 days: Hippos 9 · Gators 6");
 });
 
+/** The quickest under a MetCon X station. */
+const best = (page: Page, name: RegExp, athlete: "hippos" | "gators") =>
+  cell(page, name, athlete).locator("[data-best]");
+const whole = (name: string, seconds: number, over: Partial<Workout["segments"][number]> = {}) => {
+  const station = METCON.find((item) => item.name === name)!;
+  return { name, unit: station.unit, target: station.target, completed: station.target, seconds, block: "metcon" as const, ...over };
+};
+
+test("each MetCon X station shows the quickest each of you has done all of it at race weight", async ({ page }) => {
+  await seed(page, [
+    // The opening row and the ground to overhead in two minutes each, no load recorded.
+    workout({ category: "MetCon", day: "2026-10-20", segments: halfCircuit }),
+    workout({ category: "Mixed", day: "2026-10-26", segments: [whole("Opening row", 110)] }),
+    // Lighter than race weight is not a best.
+    workout({ category: "MetCon", day: "2026-10-27", segments: [whole("DB ground to overhead", 60, { kg: 5 })] }),
+    // Half the row in pairs is not the station.
+    workout({ athlete: "hippos", category: "MetCon", context: "pairs", segments: [whole("Opening row", 100, { completed: 20 })] }),
+  ]);
+
+  await expect(best(page, /^Opening row/, "gators")).toHaveAttribute("data-best", "110");
+  await expect(best(page, /^Opening row/, "gators")).toContainText("Best 1:50");
+  await expect(best(page, /^Opening row/, "gators")).toContainText("Best time 1:50, Mon 26 Oct");
+  await expect(best(page, /^DB ground to overhead/, "gators")).toHaveAttribute("data-best", "120");
+  await expect(best(page, /^Opening row/, "hippos")).toHaveAttribute("data-best", "");
+  await expect(best(page, /^Opening row/, "hippos")).toContainText("No best time yet");
+  await expect(best(page, /^Closing row/, "gators")).toHaveAttribute("data-best", "");
+  // Only MetCon X's stations.
+  await expect(best(page, /^Run/, "gators")).toHaveCount(0);
+  await expect(best(page, /^Deadlift/, "gators")).toHaveCount(0);
+});
+
+test("a best older than the phone's recent slice still shows", async ({ page }) => {
+  await seed(page, [
+    workout({ category: "MetCon", day: "2026-09-10", segments: [whole("Burpees over bench", 95)] }),
+    workout({ category: "MetCon", day: "2026-10-28", segments: [whole("Burpees over bench", 100)] }),
+    ...Array.from({ length: RECENT_LIMIT + 5 }, () => meal()),
+  ]);
+  await expect(best(page, /^Burpees over bench/, "gators")).toHaveAttribute("data-best", "95");
+});
+
 test("the running order comes before Sessions on Today", async ({ page }) => {
   const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
   const order = headings.indexOf("ATHX Lite running order");

@@ -14,7 +14,10 @@
   two rows, the last 7 days as a strip, today last: a dot over each day's
   initial, filled in your colour on the days you did it, so when shows as well
   as how often, with the count beside it against twice a week. Hover names the
-  days, and a screen reader reads them out. See [The
+  days, and a screen reader reads them out. Under each of the seven MetCon X
+  stations, your best: the quickest each of you has done all of that
+  station, at race weight or heavier, such as "Best 1:35", with the day on
+  hover; a dash until there is one. See [The
   running order](race.md#the-running-order). Then the days each of you trained this week and over the last 7 days against the
   weekly target of training days (two sessions on one day count once), and
   under them the last 7 days as a strip, a dot for each session in

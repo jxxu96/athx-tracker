@@ -12,6 +12,7 @@ import { SessionCalendar } from "@/components/today/session-calendar";
 import { daysTrained } from "@/lib/session-calendar";
 import { zoneGoals } from "@/lib/race";
 import { lastDone, seenTable, weekDays, weekTable } from "@/lib/running-order";
+import { stationBestTable, stationBests } from "@/lib/station-bests";
 import {
   ATHLETES,
   DEFAULT_SETTINGS,
@@ -109,6 +110,10 @@ export function Overview({
     () => weekTable(weekDays(records, today), figures.weekDays, heldFrom, today),
     [records, today, figures.weekDays, heldFrom],
   );
+  const bests = useMemo(
+    () => stationBestTable(stationBests(records, today), figures.stationBests, heldFrom),
+    [records, today, figures.stationBests, heldFrom],
+  );
 
   // The days to go are in the header now. Fuel is what gets checked most, so
   // it leads; Energy folds to a line once both of you have checked in.
@@ -153,7 +158,7 @@ export function Overview({
         icon={<ListOrdered className="size-4 text-muted-foreground" />}
         mini={runningOrderLine(seen, today)}
       >
-        <RunningOrder seen={seen} week={week} today={today} unit={unit} />
+        <RunningOrder seen={seen} week={week} bests={bests} today={today} unit={unit} />
       </Panel>
 
       <Panel
