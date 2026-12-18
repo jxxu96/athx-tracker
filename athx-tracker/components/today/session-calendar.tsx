@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { SlideThumb } from "@/components/slide-thumb";
 import { Button } from "@/components/ui/button";
 import {
   ATHLETES,
@@ -300,7 +301,8 @@ export function SessionCalendar({
   return (
     <div className="mt-4 border-t pt-4">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <div role="group" aria-label="Calendar view" className="grid grid-cols-2 rounded-full bg-muted p-0.5">
+        <div role="group" aria-label="Calendar view" className="relative isolate grid grid-cols-2 rounded-full bg-muted p-0.5">
+          <SlideThumb />
           {(["week", "month"] as const).map((item) => (
             <button
               key={item}

@@ -32,6 +32,7 @@ import { useLoggingFor, type LoggingFor } from "@/hooks/use-logging-for";
 import { usePartnerBests } from "@/hooks/use-partner-bests";
 import { Countdown } from "@/components/countdown";
 import { ThemeSync } from "@/components/theme-toggle";
+import { SlideThumb } from "@/components/slide-thumb";
 import { DraftBoundary } from "@/components/draft-boundary";
 import { Drafts } from "@/components/drafts";
 import { HeldDraft } from "@/components/held-draft";
@@ -1195,8 +1196,10 @@ export function Tracker({
           <div
             role="group"
             aria-label="Logging for"
-            className="flex rounded-full bg-muted p-0.5"
+            className="relative isolate flex rounded-full bg-muted p-0.5"
           >
+            {/* The ring of whoever is chosen slides with it. */}
+            <SlideThumb {...athleteOutline(who, "background")} />
             {(["hippos", "gators", "both"] as const).map((key) => (
               <button
                 key={key}
@@ -1225,8 +1228,9 @@ export function Tracker({
           <div
             role="group"
             aria-label="Weight unit"
-            className="flex shrink-0 rounded-full bg-muted p-0.5"
+            className="relative isolate flex shrink-0 rounded-full bg-muted p-0.5"
           >
+            <SlideThumb />
             {(["lb", "kg"] as const).map((option) => (
               <button
                 key={option}
@@ -1462,16 +1466,24 @@ export function Tracker({
         aria-label="Sections"
         className="sticky bottom-0 z-20 grid grid-cols-5 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       >
+        {/* A box around the current tab's icon and name, which slides to the
+            next. The same size on every tab, and a little narrower than the
+            fifth of a 320 px phone, so "Progress" fits inside it. Setup is
+            in the header, and while it is open the box fades out. Sticky
+            and z-20, the bar is already the box's positioned layer. */}
+        <SlideThumb className="rounded-2xl border bg-muted shadow-none" />
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
             onClick={() => navigate(id)}
             aria-current={tab === id ? "page" : undefined}
-            className="flex h-[var(--nav-row)] flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors aria-[current]:text-foreground"
+            className="flex h-[var(--nav-row)] items-center justify-center text-[11px] font-medium text-muted-foreground transition-colors aria-[current]:text-foreground"
           >
-            <Icon className="size-5" />
-            {label}
+            <span data-slide-hug className="flex w-[calc(100%-0.5rem)] max-w-20 flex-col items-center gap-1 py-1.5">
+              <Icon className="size-5" />
+              {label}
+            </span>
           </button>
         ))}
       </nav>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Field } from "@/components/form-controls";
+import { SlideThumb } from "@/components/slide-thumb";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -28,7 +29,8 @@ export function DistanceUnits({
   onChange: (next: DistanceUnit) => void;
 }) {
   return (
-    <div role="group" aria-label="Distance unit" className="flex w-fit rounded-full bg-muted p-0.5">
+    <div role="group" aria-label="Distance unit" className="relative isolate flex w-fit rounded-full bg-muted p-0.5">
+      <SlideThumb />
       {DISTANCE_CHOICES.map((option) => (
         <button
           key={option.value}
