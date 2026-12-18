@@ -88,18 +88,24 @@ for what each dish is and any calories it prints, never as food eaten.
 Workout drafts use the same authenticated service and provider fallback with
 `{"task":"workout","description":"Deadlift 1 x 2 at 185 lb","athletes":["hippos"],"weightUnit":"lb"}`.
 They return editable workout fields instead of meal macros. Numbers joined by x
-read by position: two are reps x weight (`5x165` is one set of 5 reps at 165)
-and three are sets x reps x weight (`3x5x135`). A weight given apart from the x
-(`1 x 2 at 185 lb`) makes the pair sets x reps, and a weight unit marks its
-number as the weight wherever it sits (`60 kg x 8`). A pair never reads as
-more than 30 reps when the other order gives 30 or fewer (`70x4` is 4 reps at
-70), and once a unit or that limit shows a description writes weight x reps,
-its other pairs read that way too. Three numbers never read as more than 10
-sets when the first is the largest: the first is then the weight and the rest
-sets x reps (`30x7x8` is 7 sets of 8 at 30; `4x20x15` is unchanged), and a
-description keeps that order for its other threes. A pull-up is the exception
-to position: unweighted unless a weight is stated, so `pull-ups 3x8` is 3 sets
-of 8 at 0 kg. A unit stated for the session (`all kg`)
+read by position, in each athlete's own order. Hippos's two are reps x weight
+(`5x165` is one set of 5 reps at 165) and three are sets x reps x weight
+(`3x5x135`); Gators's two are weight x reps (`165x5`) and three are weight x
+sets x reps (`135x3x5`). Work named for Gators, or with `athletes` only
+`gators`, is in Gators's order; all other work, shared work included, is in
+Hippos's. A weight given apart from the x (`1 x 2 at 185 lb`) makes the pair
+sets x reps, and a weight unit marks its number as the weight wherever it sits
+(`60 kg x 8`). Size overrides order: no more than 30 reps or 10 sets when
+another reading stays within both, and a number above 45 is the weight, which
+is then the largest number with the rest in written order (`70x4` is 4 reps at
+70; `30x7x8` is 7 sets of 8 at 30; `4x20x15` is unchanged for Hippos). On
+Deadlift, Back squat, Front squat, Bench press and Incline bench press the
+weight is the largest number and never under an empty bar (45 lb, 20 kg);
+a pair with both under it is sets x reps with no weight (`deadlift 3x5`).
+Once a unit or size shows one athlete's work is in the other's order, the rest
+of that work follows. Pull-up, Push-up, Dip and Burpee are unweighted unless a
+weight is stated, so `pull-ups 3x8` is 3 sets of 8 at 0 kg for either
+athlete. A unit stated for the session (`all kg`)
 replaces `weightUnit` for weights without one. All returned
 weights are kg, and unreported numbers are null. Each athlete's side of a lift has a `detail` list: every set in order when
 the sets differed, empty when they were all the same. A request may add

@@ -58,34 +58,55 @@ test("the estimator is told each selected athlete's weight, or that there is non
   assert.equal(bodyweightLine(["hippos"], { hippos: 900 }), "Bodyweight on the session's day: hippos not given.");
 });
 
-test("two numbers joined by x are reps x weight, and three are sets x reps x weight", () => {
-  assert.ok(WORKOUT_INSTRUCTIONS.includes("Two numbers are reps x weight, one set"));
-  assert.ok(WORKOUT_INSTRUCTIONS.includes("Three numbers are sets x reps x weight"));
+test("Hippos's numbers read reps x weight and sets x reps x weight", () => {
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("In Hippos's order two numbers are reps x weight, one set: 5x165 is 1 set of 5 reps at 165"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("three numbers are sets x reps x weight: 3x5x135 is 3 sets of 5 reps at 135"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("All other work is in Hippos's order: Hippos's own, and work shared by both"));
   assert.equal(WORKOUT_INSTRUCTIONS.includes("sets first, reps second"), false);
   assert.equal(WORKOUT_INSTRUCTIONS.includes("above 50"), false);
 });
 
-test("a pull-up with no weight stated reads sets x reps, unweighted", () => {
-  assert.ok(WORKOUT_INSTRUCTIONS.includes("whatever the lift but Pull-up"));
-  assert.ok(WORKOUT_INSTRUCTIONS.includes("pull-ups 3x8 is 3 sets of 8 reps at kg 0"));
-  assert.ok(WORKOUT_INSTRUCTIONS.includes("whatever order the rest of the description keeps"));
-  assert.ok(WORKOUT_INSTRUCTIONS.includes("pull-ups 3x8x25 is 3 sets of 8 reps at 25"));
+test("Gators's numbers read weight x reps and weight x sets x reps", () => {
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("In Gators's order two numbers are weight x reps, one set: 165x5 is 1 set of 5 reps at 165"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("three numbers are weight x sets x reps: 135x3x5 is 3 sets of 5 reps at 135"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("Work named for Gators, and all work when gators is the only selected athlete, is in Gators's order"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("when shared numbers would read differently in Gators's order and nothing below settles them, say so in assumptions"));
+  assert.ok(WORKOUT_BURN_INSTRUCTIONS.includes("In Gators's order two numbers are weight x reps"));
+});
+
+test("pull-ups, push-ups, dips and burpees with no weight stated read sets x reps, unweighted", () => {
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("Pull-up, Push-up, Dip and Burpee are unweighted unless a weight is stated for them"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("are sets x reps at kg 0 for either athlete, whatever their size and whatever order the rest of the description keeps"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("pull-ups 3x8 is 3 sets of 8 reps at kg 0, and push-ups 3x40 is 3 sets of 40 reps at kg 0"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("in Hippos's order pull-ups 3x8x25 is 3 sets of 8 reps at 25"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("and for a Pull-up, Push-up, Dip or Burpee with no weight stated"));
   assert.ok(WORKOUT_BURN_INSTRUCTIONS.includes("pull-ups 3x8 is 3 sets of 8 reps at kg 0"));
 });
 
-test("a pair past 30 reps reads the other way, and a description keeps the order it shows", () => {
+test("size settles what order does not, in either athlete's order", () => {
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("numbers never read as more than 30 reps or more than 10 sets when another reading keeps within both"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("a number above 45 is the weight whenever the others can be its sets and reps"));
   assert.ok(WORKOUT_INSTRUCTIONS.includes("two numbers never read as more than 30 reps when the other order gives 30 or fewer: 70x4 is 1 set of 4 reps at 70"));
-  assert.ok(WORKOUT_INSTRUCTIONS.includes("a description keeps one order"));
-  assert.ok(WORKOUT_INSTRUCTIONS.includes("20x10 is 1 set of 10 reps at 20, each in the unit a weight without one takes"));
-  assert.equal(WORKOUT_INSTRUCTIONS.includes("whatever their size"), false);
-});
-
-test("three numbers led by a largest first past 10 sets read weight x sets x reps", () => {
   assert.ok(WORKOUT_INSTRUCTIONS.includes("three numbers never read as more than 10 sets when the first is the largest"));
   assert.ok(WORKOUT_INSTRUCTIONS.includes("30x7x8 is 7 sets of 8 reps at 30"));
   assert.ok(WORKOUT_INSTRUCTIONS.includes("4x20x15 stays 4 sets of 20 reps at 15"));
   assert.ok(WORKOUT_INSTRUCTIONS.includes("30 kg x 7 x 8 is 7 sets of 8 reps at 30 kg"));
-  assert.ok(WORKOUT_INSTRUCTIONS.includes("with 30x7x8 in the description, 8x3x5 is 3 sets of 5 reps at 8"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("In Gators's order, 5x165 is 1 set of 5 reps at 165 and 3x5x135 is 3 sets of 5 reps at 135"));
+  assert.equal(WORKOUT_INSTRUCTIONS.includes("whatever their size."), false);
+});
+
+test("a deadlift, squat or bench takes the largest number as its weight, never under an empty bar", () => {
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("on Deadlift, Back squat, Front squat, Bench press and Incline bench press the weight is the largest number, and never under an empty bar, 45 lb or 20 kg"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("squat 5x100 and squat 100x5 are each 1 set of 5 reps at 100"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("deadlift 3x5 is 3 sets of 5 reps with kg null"));
+});
+
+test("a description keeps one order, whichever athlete's it starts in", () => {
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("a description keeps one order"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("20x10 is 1 set of 10 reps at 20, each in the unit a weight without one takes"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("with 5x165 or 8 x 60 kg in work in Gators's order, 12x25 is 1 set of 12 reps at 25"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("with 30x7x8 in work in Hippos's order, 8x3x5 is 3 sets of 5 reps at 8"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("with 3x5x135 in work in Gators's order, 3x4x20 is 3 sets of 4 reps at 20"));
 });
 
 test("a unit stated for the session is every weight's unit but not which number is the weight", () => {
