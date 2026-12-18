@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
+import { SlideThumb } from "@/components/slide-thumb";
 
 type Preference = "light" | "dark";
 
@@ -114,8 +115,9 @@ export function ThemeToggle() {
     <div
       role="group"
       aria-label="Theme"
-      className="flex shrink-0 rounded-full bg-muted p-0.5"
+      className="relative isolate flex shrink-0 rounded-full bg-muted p-0.5"
     >
+      <SlideThumb />
       {OPTIONS.map(({ value, label, Icon }) => (
         <button
           key={value}

@@ -281,6 +281,42 @@ button[data-athlete-outline="gators"] {
 }
 
 /*
+ * The marker that slides to the chosen one of a row of choices: the switches
+ * on a grey track, and the bottom bar (components/slide-thumb.tsx). Once it
+ * has placed itself the chosen button gives up its own fill, ring included,
+ * which before then marks it in its place. Its text colour stays.
+ */
+.athx-slide-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 0.26s cubic-bezier(0.3, 0.7, 0.4, 1),
+    width 0.26s cubic-bezier(0.3, 0.7, 0.4, 1),
+    height 0.26s cubic-bezier(0.3, 0.7, 0.4, 1),
+    opacity 0.15s ease-out;
+}
+.athx-slide-thumb[data-shown] {
+  opacity: 1;
+}
+.athx-slide-thumb[data-instant] {
+  transition: none;
+}
+[data-slide-ready] > button[aria-pressed="true"] {
+  background: none;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .athx-slide-thumb {
+    transition: opacity 0.15s ease-out;
+  }
+}
+
+/*
  * Hippo and gator on a progress line. The runner box is the width of the
  * line, and translateX(100%) is that width, so the sprite at its left edge
  * travels the bar. Out, turn around, and back. The feet swap on a quicker clock.
