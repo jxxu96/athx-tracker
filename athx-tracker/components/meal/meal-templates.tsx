@@ -671,11 +671,6 @@ export const MealTemplateList = memo(function MealTemplateList({
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">{macroLine(totals ?? editor.draft.macros)}</p>
-                {!totals ? (
-                  <p className="text-[11px] text-muted-foreground">
-                    Estimate these items to save nutrition for each weighed ingredient.
-                  </p>
-                ) : null}
                 {grokReady ? (
                   <Button
                     type="button"

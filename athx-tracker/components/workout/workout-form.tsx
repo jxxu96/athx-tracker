@@ -23,11 +23,14 @@ import { useCommandShortcut, useKeyboardShortcuts } from "@/hooks/use-keyboard-s
 import { addDays, api, formatDay, message, newId } from "@/lib/client";
 import { bothOf, isText, oneOf, textOf, type Draft } from "@/lib/drafts";
 import { useFormDraft } from "@/hooks/use-form-draft";
+import { SetupLink } from "@/components/setup-link";
+import { setupField } from "@/lib/setup-link";
 import {
   ATHLETES,
   METCON,
   PRESETS,
   categoryShape,
+  newSessionType,
   clockTime,
   defaultContext,
   isClockTime,
@@ -152,7 +155,7 @@ export function WorkoutForm({
   const [time, setTime] = useState(textOf(from?.time, editing ? editing.time ?? "" : clockTime()));
   const [title, setTitle] = useState(textOf(from?.title, editing?.title ?? ""));
   const [category, setCategory] = useState<Workout["category"]>(
-    oneOf(from?.category, SAVED_CATEGORIES) ?? editing?.category ?? "Mixed",
+    oneOf(from?.category, SAVED_CATEGORIES) ?? editing?.category ?? newSessionType(workouts, sides),
   );
   const [customCategory, setCustomCategory] = useState(
     textOf(from?.customCategory, editing?.customCategory ?? ""),
@@ -441,8 +444,11 @@ export function WorkoutForm({
     gators: null,
   });
 
-  const { usesStations, usesLifts, usesCustomStations, isRun, isMixed, takesGoal } =
+  const { usesStations: shapeStations, usesLifts, usesCustomStations, isRun, isMixed, takesGoal } =
     categoryShape(category);
+  // A session saved before Solidcore and tennis stopped listing stations
+  // keeps the ones it has, so an edit neither hides nor drops them.
+  const usesStations = shapeStations || stations.length > 0;
   // Whether the session has MetCon work to have been capped on.
   const hasMetcon = usesStations && stations.some((s) => s.block === "metcon") &&
     (category === "MetCon" || isMixed);
@@ -1015,11 +1021,11 @@ export function WorkoutForm({
     if (active.length === 0)
       return setError("Fill in at least one athlete before saving.");
 
-    // A goal typed before switching to MetCon is out of sight, so it neither
-    // blocks the save nor lands on the session. A MetCon saved with a goal,
-    // before the box went, keeps it through an edit.
+    // A goal typed before switching to a type without the box is out of
+    // sight, so it neither blocks the save nor lands on the session. A session
+    // saved with a goal before its type lost the box keeps it through an edit.
     const goalSeconds = !takesGoal
-      ? (editing?.category === "MetCon" ? editing.goal : null)
+      ? (editing && !categoryShape(editing.category).takesGoal ? editing.goal : null)
       : goal.trim() === "" ? null : parseTime(goal);
     if (goalSeconds !== null && (!Number.isFinite(goalSeconds) || goalSeconds <= 0))
       return setError("Write the goal time as mm:ss, or leave it empty.");
@@ -1151,7 +1157,11 @@ export function WorkoutForm({
           <WorkoutDictation active={active} value={description} onChange={setDescription} disabled={drafting || saving}
             listening={listening} onListening={setListening} />
         </div>
-        {!grokReady ? <p className="text-xs text-muted-foreground">Connect the estimator in Setup to fill workouts with AI.</p> : null}
+        {!grokReady ? (
+          <p className="text-xs text-muted-foreground">
+            <SetupLink field={setupField.estimator}>Connect the estimator in Setup</SetupLink> to fill workouts with AI.
+          </p>
+        ) : null}
         {drafting ? <p role="status" className="text-xs text-muted-foreground">AI is reading your workout. This can take about a minute.</p> : null}
         {draftNotice ? <p role="status" className="text-xs text-muted-foreground">{draftNotice}</p> : null}
         {draftError ? <p role="alert" className="text-sm text-destructive">{draftError}</p> : null}
@@ -1620,9 +1630,13 @@ export function WorkoutForm({
         </p>
       ) : null}
 
-      <Button type="submit" size="lg" className="w-full" disabled={saving}>
-        {redoingBurn ? "Working out the burn…" : saving ? "Saving…" : editing ? "Update session" : "Save session"}
-      </Button>
+      {/* Sticks above the bottom bar, as Setup's does, so saving is never a
+          long scroll away on a form this long. */}
+      <div className="sticky bottom-[calc(var(--nav-height)+0.75rem)] z-10">
+        <Button type="submit" size="lg" className="w-full shadow-lg" disabled={saving}>
+          {redoingBurn ? "Working out the burn…" : saving ? "Saving…" : editing ? "Update session" : "Save session"}
+        </Button>
+      </div>
       </fieldset>
     </form>
   );

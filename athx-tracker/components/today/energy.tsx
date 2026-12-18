@@ -307,10 +307,6 @@ export function Energy({
         </h2>
       }
     >
-      <p className="-mt-1 mb-3 text-xs text-muted-foreground">
-        How each of you feels, out of {ENERGY_MAX}, at breakfast, lunch and dinner. Tap a level to log it,
-        another to change it, and the same one again to clear it.
-      </p>
       <div className="mb-4 space-y-3">
         <DayButtons today={today} day={day} subject="Energy" onChange={(next) => choose({ day: next })} />
         <Choice

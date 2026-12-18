@@ -162,6 +162,7 @@ export function RequestLog({
       name="Requests"
       className="p-4 sm:p-5"
       mini={mini}
+      defaultOpen={false}
       heading={
         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold group-data-[collapsed]:mb-0">
           <Lightbulb className="size-4 text-muted-foreground" />

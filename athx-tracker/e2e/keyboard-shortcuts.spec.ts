@@ -264,5 +264,9 @@ test.describe("touch-only browsers", () => {
     await expect(page.getByRole("button", { name: "Keyboard shortcuts" })).toHaveCount(0);
     await page.keyboard.press("m");
     await expect(sections.getByRole("button", { name: "Today" })).toHaveAttribute("aria-current", "page");
+    // Nor does Setup list keys there is nothing to press them on.
+    await page.getByRole("button", { name: "Setup", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Lift targets" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Keyboard shortcuts" })).toHaveCount(0);
   });
 });

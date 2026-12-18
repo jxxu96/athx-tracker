@@ -401,9 +401,9 @@ export function SessionCalendar({
         <p role="status" className="mt-3 text-xs text-muted-foreground">Loading these days…</p>
       ) : (
         <>
-          {/* A key, not counts: the table above counts Together as the days
-              you both trained, and a second "Together" figure here would be
-              the sessions logged as Together, a different number. */}
+          {/* A key, not counts: the table above counts Both as the days you
+              both trained, and a second "Both" figure here would be the
+              sessions logged as one shared entry, a different number. */}
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {KEYS.map((athlete) => (
               <span key={athlete} className="flex items-center gap-1.5">
@@ -432,9 +432,7 @@ export function SessionCalendar({
                   {view === "week" ? "Show all 7 days" : "Clear day"}
                 </button>
               </>
-            ) : view === "month" ? (
-              <p className="text-xs text-muted-foreground">Tap a day to see what was done.</p>
-            ) : days.size ? (
+            ) : view === "month" ? null : days.size ? (
               [...days].map(([day, sessions]) => (
                 <DayGroup key={day} day={day} today={today} sessions={sessions} history={history} unit={unit} />
               ))

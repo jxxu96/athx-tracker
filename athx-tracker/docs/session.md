@@ -6,8 +6,19 @@
   ATHX stations with one tap, then fill in what you completed and each split.
   Elapsed time, station times, lifts and notes are all optional: a session with
   nothing timed is still a session, and reads as a dash rather than as a time of
-  zero. Pairs or solo follows the switch at the top unless you set it yourself,
-  and Other takes a name of its own, which is what the log then calls it.
+  zero. **Athlete** (Hippos, Gators or Both) is the header's switch: Both logs
+  the session for each of you as a pairs session, and one of you as solo.
+  Both is the one name for the two of you everywhere, the header, Meal, the
+  Sessions box and the log; Pairs and Solo are only a session's race format.
+  Other takes a name of its own, which is what the log then calls it.
+  A new session opens on the type of the latest one logged for whoever it is
+  for, and on Mixed, which shows every part of the form, when there is none
+  (`newSessionType` in `lib/domain.ts`). Each type shows only what it uses
+  (`categoryShape`): Solidcore and tennis are their time and their burn, with
+  no stations, and a goal time is asked for only on Endurance, Mixed and
+  Other, work done against the clock. A session saved with stations or a goal
+  before its type lost them keeps them through an edit. **Save session** sticks
+  above the bottom bar, as Setup's save bar does.
   Every session takes the calories each athlete burned, typed from a watch or a
   machine or filled by AI (below); a figure there is the session's burn, and
   left empty it is estimated.

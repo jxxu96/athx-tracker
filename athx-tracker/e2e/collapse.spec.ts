@@ -11,9 +11,7 @@ async function signIn(page: Page) {
 test("tapping a Today box folds it to one line and back", async ({ page }) => {
   await signIn(page);
   const sessions = page.locator("section").filter({ has: page.getByRole("heading", { name: "Sessions" }) });
-  await expect(sessions.getByRole("table")).toBeVisible();
-
-  await sessions.getByRole("columnheader", { name: "This week" }).click();
+  // Looked at rather than logged in, so it opens folded to its line.
   await expect(sessions.getByRole("table")).toHaveCount(0);
   await expect(sessions.getByText(/^This week: Hippos \d+\/\d+ · Gators/)).toBeVisible();
   await expect(sessions.getByRole("button", { name: "Expand Sessions" })).toHaveAttribute("aria-expanded", "false");
@@ -21,9 +19,12 @@ test("tapping a Today box folds it to one line and back", async ({ page }) => {
   await sessions.click();
   await expect(sessions.getByRole("table")).toBeVisible();
 
-  // The corner button works without a pointer.
-  await sessions.getByRole("button", { name: "Collapse Sessions" }).press("Enter");
+  await sessions.getByRole("columnheader", { name: "This week" }).click();
   await expect(sessions.getByRole("table")).toHaveCount(0);
+
+  // The corner button works without a pointer.
+  await sessions.getByRole("button", { name: "Expand Sessions" }).press("Enter");
+  await expect(sessions.getByRole("table")).toBeVisible();
 });
 
 test("a control inside a box does its job without folding it", async ({ page }) => {
@@ -47,9 +48,16 @@ test("the days to go are a chip in the header, read out in full", async ({ page 
   await expect(page.locator("main section").first().getByRole("heading", { name: "Fuel" })).toBeVisible();
 });
 
-test("the race box folds to where each zone stands", async ({ page }) => {
+test("the running order, sessions and requests open folded, and the race is on Progress", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("heading", { name: "Race-day estimate" }).click();
+  for (const name of ["ATHX Lite running order", "Sessions", "Requests"])
+    await expect(page.getByRole("button", { name: `Expand ${name}` })).toHaveAttribute("aria-expanded", "false");
+  for (const name of ["Fuel", "Energy"])
+    await expect(page.getByRole("button", { name: new RegExp(`^(Expand|Collapse) ${name}$`) })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Race-day estimate" })).toHaveCount(0);
-  await expect(page.getByText(/^Race-day estimate: Strength .* · Endurance .* · MetCon X /)).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Progress", exact: true }).click();
+  await page.getByRole("group", { name: "Progress view" }).getByRole("button", { name: "Race day" }).click();
+  await expect(page.getByRole("heading", { name: "Race-day estimate" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Strength progress" })).toBeVisible();
 });

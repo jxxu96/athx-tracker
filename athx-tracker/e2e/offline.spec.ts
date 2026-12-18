@@ -46,6 +46,8 @@ async function session(page: Page, title: string) {
 // saved before the phone went offline has to still be.
 const sessions = (page: Page) =>
   page.locator("section").filter({ has: page.getByRole("heading", { name: "Sessions" }) });
+/** The Sessions box opens folded to its line. */
+const expand = (page: Page) => sessions(page).getByRole("button", { name: "Expand Sessions" }).click();
 
 /** Whether the worker holds a copy of the journal page yet. */
 const kept = (page: Page) =>
@@ -69,6 +71,7 @@ test("the journal opens without a connection, and a meal saved there sends itsel
   await expect.poll(() => kept(page), { timeout: 15_000 }).toBe(true);
   // The worker keeps each page as it loads, so this load is the copy.
   await page.reload();
+  await expand(page);
   await expect(sessions(page).getByText("Kept for offline")).toBeVisible();
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 
@@ -76,6 +79,7 @@ test("the journal opens without a connection, and a meal saved there sends itsel
   await session(page, "Logged elsewhere");
   await context.setOffline(true);
   await page.reload();
+  await expand(page);
   await expect(sessions(page).getByText("Kept for offline")).toBeVisible();
   await expect(page.getByText("Logged elsewhere")).toHaveCount(0);
 

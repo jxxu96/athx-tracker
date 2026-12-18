@@ -25,6 +25,8 @@ async function seed(page: Page, records: RecordItem[]) {
     }
   }, records);
   await page.reload();
+  // It opens folded to its line.
+  await card(page).getByRole("button", { name: "Expand ATHX Lite running order" }).click();
 }
 
 const card = (page: Page) =>
@@ -194,6 +196,8 @@ test("every colour reads in both themes", async ({ page }) => {
   await expect(pill(page, /^Back squat/, "gators")).toHaveAttribute("data-recency", "due");
   for (const theme of ["Light", "Dark"] as const) {
     await chooseTheme(page, theme);
+    // Back on Today, the box opens folded again.
+    await card(page).getByRole("button", { name: "Expand ATHX Lite running order" }).click();
     await card(page).scrollIntoViewIfNeeded();
     // Let the theme's colour transitions land before reading contrast.
     await page.waitForTimeout(500);

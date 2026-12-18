@@ -22,10 +22,13 @@
   the rep max Progress measures that lift at, which Setup names beside it.
   Gators' default to a 175 lb split jerk and 135 lb overhead press for one,
   a 255 lb back squat for two and a 335 lb deadlift for three; Hippos has none
-  until set, and a blank target is no target.
+  until set, and a blank target is no target. A daily target of zero is no
+  target too, and its box is empty and reads "Not set", as every other box
+  with nothing in it does.
   Each athlete's targets are for the lifts Progress follows for them, so Hippos
   sets a push press where Gators sets an overhead press.
-  Keyboard shortcuts are listed in Setup, grouped by where they work. The list
+  Keyboard shortcuts are listed in Setup, grouped by where they work, on a
+  computer only: a phone has no keyboard to press them on. The list
   is there to read: the keys are fixed, and the header switch still turns them
   on or off on a computer. ⌘E on a Mac, or Alt+E elsewhere, runs the estimator
   on the open form, Estimate macros on Meal and Fill workout with AI on
@@ -54,8 +57,10 @@ second tab does not move one for Hippos in the first.
 
 ## Popups
 
-Popups come in at the top: an estimate ready, a save kept on the phone, a
-best the other of you set. A swipe up sends one away, and so does a tap
+Popups come in at the top, just under the header, so its switches stay in
+reach while one is up: an estimate ready, a save kept on the phone, a
+best the other of you set. The header's height is measured as it changes
+(`--header-height`), since a narrow screen wraps it onto two rows. A swipe up sends one away, and so does a tap
 anywhere on it but its buttons, which do what they say. A sideways drag is
 neither and leaves it. The estimate popups stay until sent away and show a
 close button too; the rest go on their own after a few seconds

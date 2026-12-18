@@ -73,6 +73,7 @@ import {
 import { sendWaitingPhotos } from "@/lib/photo-outbox";
 import { journalSummary, type JournalSummary } from "@/lib/summary";
 import { heldFrom as sliceHeldFrom } from "@/lib/session-calendar";
+import { OPEN_SETUP } from "@/lib/setup-link";
 import {
   changeDrafts,
   draftFor,
@@ -173,6 +174,9 @@ function waitingReason(error: unknown) {
     ? "You are signed out on this phone. Sign in again and it sends itself."
     : "The server could not be reached. It stays on this phone and sends itself when the server answers.";
 }
+
+/** Where popups come in: just under the header, which sets its own height. */
+const POPUP_TOP = "calc(var(--header-height, 3.5rem) + 0.5rem)";
 
 export function Tracker({
   today: serverToday,
@@ -343,6 +347,46 @@ export function Tracker({
     t: () => navigate("today"),
     p: () => navigate("progress"),
   }, (action) => action());
+
+  // The header's height, for the popups to come in under it. It changes when
+  // a narrow screen wraps its buttons onto two rows.
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty("--header-height", `${header.offsetHeight}px`);
+    });
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--header-height");
+    };
+  }, []);
+
+  // A pointer to Setup elsewhere opens it on the field it means. Setup is
+  // drawn on the next render, so the field is looked for over a few frames.
+  useEffect(() => {
+    function open(event: Event) {
+      const field = (event as CustomEvent<string>).detail;
+      navigate("settings");
+      let frames = 0;
+      const find = () => {
+        const element = document.getElementById(field);
+        if (!element) {
+          if (++frames < 30) requestAnimationFrame(find);
+          return;
+        }
+        // Clear of the sticky header and the save bar.
+        element.scrollIntoView({ block: "center" });
+        if (element.matches("input, textarea, select")) element.focus({ preventScroll: true });
+      };
+      requestAnimationFrame(find);
+    }
+    window.addEventListener(OPEN_SETUP, open);
+    return () => window.removeEventListener(OPEN_SETUP, open);
+  }, [navigate]);
 
   /** An entry from the Log, picking up any unsaved edit of it. Whatever was on the form is set aside. */
   const openEdit = useCallback((record: Meal | Workout) => {
@@ -1103,14 +1147,16 @@ export function Tracker({
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col">
-      <Popups position="top-center" expand />
+      {/* Under the header, not over it: the switches there stay in reach
+          while a popup is up. */}
+      <Popups position="top-center" expand offset={{ top: POPUP_TOP }} mobileOffset={{ top: POPUP_TOP }} />
       {partnerStar}
       {/* Only an estimator of your own has a Claude sign-in to run out. */}
       {queueReady && <LoginExpiryAlert />}
       {/* The theme buttons are in Setup; the page follows the choice everywhere. */}
       <ThemeSync />
 
-      <header className="sticky top-0 z-20 border-b bg-background/95 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
+      <header ref={headerRef} className="sticky top-0 z-20 border-b bg-background/95 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
         {/* Top-aligned, so the days left stay level with the first row of
             buttons when a narrow screen wraps them onto two. */}
         <div className="flex items-start justify-between gap-2">

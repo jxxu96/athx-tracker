@@ -5,16 +5,13 @@ import { Dumbbell, ListOrdered } from "lucide-react";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { Energy } from "@/components/today/energy";
 import { Fuel } from "@/components/today/fuel";
-import { RaceEstimate, RaceProgress, raceLine } from "@/components/today/race-estimate";
 import { RequestLog } from "@/components/today/request-log";
 import { RunningOrder, runningOrderLine } from "@/components/today/running-order";
 import { SessionCalendar } from "@/components/today/session-calendar";
 import { daysTrained } from "@/lib/session-calendar";
-import { zoneGoals } from "@/lib/race";
 import { lastDone, seenTable, weekDays, weekTable } from "@/lib/running-order";
 import {
   ATHLETES,
-  DEFAULT_SETTINGS,
   type EnergyCheckIn,
   type FeatureRequest,
   type RecordItem,
@@ -28,17 +25,20 @@ function Panel({
   title,
   icon,
   mini,
+  defaultOpen,
   children,
 }: {
   title: string;
   icon?: React.ReactNode;
   mini: React.ReactNode;
+  defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <CollapsibleCard
       name={title}
       mini={mini}
+      defaultOpen={defaultOpen}
       className="p-4 sm:p-5"
       heading={
         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold group-data-[collapsed]:mb-0">
@@ -111,7 +111,9 @@ export function Overview({
   );
 
   // The days to go are in the header now. Fuel is what gets checked most, so
-  // it leads; Energy folds to a line once both of you have checked in.
+  // it leads; Energy folds to a line once both of you have checked in. The
+  // race-day estimate is a Progress view. The running order, sessions and
+  // requests open folded to their line: looked at, not logged in, each day.
   return (
     <div className="space-y-4">
       <Fuel
@@ -133,25 +135,11 @@ export function Overview({
         shortcutsEnabled={shortcutsEnabled}
       />
 
-      <CollapsibleCard
-        name="Progress and race-day estimate"
-        className="p-5 sm:p-6"
-        mini={`Race-day estimate: ${raceLine(figures.race, unit)}`}
-      >
-        <RaceProgress
-          estimate={figures.race}
-          start={figures.raceStart}
-          goals={zoneGoals(settings.liftTargets ?? DEFAULT_SETTINGS.liftTargets, settings.raceGoals, unit)}
-          today={today}
-          unit={unit}
-        />
-        <RaceEstimate estimate={figures.race} placing={figures.placing} unit={unit} />
-      </CollapsibleCard>
-
       <Panel
         title="ATHX Lite running order"
         icon={<ListOrdered className="size-4 text-muted-foreground" />}
         mini={runningOrderLine(seen, today)}
+        defaultOpen={false}
       >
         <RunningOrder seen={seen} week={week} today={today} unit={unit} />
       </Panel>
@@ -162,6 +150,7 @@ export function Overview({
         mini={`${windows[0].label}: ${(["hippos", "gators", "team"] as const)
           .map((key) => `${ATHLETES[key].name} ${daysTrained(windows[0].workouts, key)}/${target}`)
           .join(" · ")} days`}
+        defaultOpen={false}
       >
         <table className="w-full table-fixed text-left">
           <thead>

@@ -2,6 +2,9 @@
 
 ## The race-day estimate
 
+It is on Progress, under **Race day**, with each zone's progress above it;
+`components/progress/race-estimate.tsx` draws both.
+
 `raceEstimate` in `lib/race.ts` works out what the pair would score in each zone if
 the race were today, from what is logged. The format is ATHX Lite pairs in the 2027
 season, which is the same at every event: see the 2027
@@ -49,12 +52,13 @@ the log cannot support shows a dash and says what to log, rather than a guess.
   their own with an elapsed time show beyond their splits, spread over the six
   changes; without one, the estimate is the stations alone and says so.
 
-Together sessions count for neither athlete. The phone holds only the recent
+Sessions logged as one entry for Both count for neither athlete. The phone holds only the recent
 slice of the journal, so the server works the estimate out over all of it
 (`journalSummary` in `lib/summary.ts`, the same functions the phone runs) and
 sends the figures; with the whole journal loaded the phone works them out itself.
 
-**Progress** on Today measures each zone from its start to its goal. The start is
+**Progress**, at the top of Progress's **Race day** view, measures each zone
+from its start to its goal. The start is
 the zone's estimate as of the first day the log could give one, counting only what
 was logged up to then (`raceStart` in `lib/race.ts`), kept in whole kilograms, so in
 pounds Strength's start is that one figure converted; now is today's estimate; the
@@ -94,7 +98,7 @@ count what the estimate counts, so any press or jerk from the shoulders is shoul
 to overhead; everything else is its own name, the way the list spells it, so a
 front squat is not a back squat and a plain burpee is not a burpee over the bench.
 The opening and closing rows are one machine, and a row anywhere counts for both.
-A Together session counts for both of you, since you both did the work; the
+A session logged as one entry for Both counts for both of you, since you both did the work; the
 estimate still leaves it out, since it cannot say whose number it is. The pill
 is green at 5 days or less, yellow at 14 or less, and red past that or never; the
 day itself shows beside it on a wider screen, and is read out. Folded, the box
@@ -103,7 +107,7 @@ counts each athlete's red rows.
 The three lifts, the run and the rows (`TWICE_WEEKLY`) also count the last 7 days,
 today and the six before it as the Sessions box counts them, against twice a week
 (`weekDays`). It counts days, not sessions, so two sessions at it on one day count
-once; what counts as doing it, and whose it is, Together included, is the same as
+once; what counts as doing it, and whose it is, Both included, is the same as
 for the last time.
 Under the pill, the last 7 days are a strip (`weekStrip`), oldest first and today
 last, a dot over each day's initial: filled in the athlete's colour on a day it was

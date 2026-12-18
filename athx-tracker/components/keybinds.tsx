@@ -1,7 +1,7 @@
 "use client";
 
 import { Kbd } from "@/components/ui/kbd";
-import { chordLabel, useCommandKey } from "@/hooks/use-keyboard-shortcuts";
+import { chordLabel, useCommandKey, useKeyboardShortcutSetting } from "@/hooks/use-keyboard-shortcuts";
 
 /**
  * Every key the app listens for. The header switch turns them on or off;
@@ -62,16 +62,12 @@ const GROUPS = [
 
 export function Keybinds() {
   const command = useCommandKey();
+  // A phone has no keyboard to press them on, so it has no list to read.
+  const available = useKeyboardShortcutSetting() !== "unavailable";
+  if (!available) return null;
   return (
     <section aria-label="Keyboard shortcuts" className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
-      <div>
-        <h3 className="text-sm font-semibold">Keyboard shortcuts</h3>
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          On a keyboard, while the switch in the header is on. A field or an open calendar takes the key,
-          except {chordLabel(command, "e")} and {chordLabel(command, "s")}, which run the estimator and save from anywhere on
-          the form.
-        </p>
-      </div>
+      <h3 className="text-sm font-semibold">Keyboard shortcuts</h3>
       <div className="grid gap-4 sm:grid-cols-2">
         {GROUPS.map((group) => (
           <div key={group.title} className="space-y-1.5">

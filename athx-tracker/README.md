@@ -9,15 +9,16 @@ single SQLite file on a volume.
 One page per part of the app, in [`docs/`](docs/). Each says what the screen
 does and points at the code that does it.
 
-- [Today](docs/today.md): fuel, energy, each zone's progress, the race-day
-  estimate, the running order and the days trained.
+- [Today](docs/today.md): fuel, energy, the running order, the days trained
+  and the requests.
 - [Session](docs/session.md): logging a workout.
 - [Meal](docs/meal.md): describing a meal, estimating or typing its macros,
   templates, items and dishes.
 - [Meal estimates and drafts](docs/meal-estimates.md): how an estimate runs,
   and what is kept while a form is open.
 - [Progress](docs/progress.md): the main lifts at the rep max the race asks for,
-  the ATHX benchmarks and the weekly review.
+  each zone's progress and the race-day estimate, the ATHX benchmarks and the
+  weekly review.
 - [Log and Setup](docs/log-and-setup.md): everything logged, the settings, and
   the header.
 - [How the figures are worked out](docs/figures.md): weights and older entries,

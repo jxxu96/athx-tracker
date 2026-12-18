@@ -297,7 +297,7 @@ export const ATHLETES = {
     color: "#287653", ink: "var(--athlete-gators-ink)",
   },
   team: {
-    name: "Together", label: "Mixed doubles",
+    name: "Both", label: "Mixed doubles",
     color: "#6d28d9", ink: "var(--athlete-team-ink)",
   },
 };
@@ -678,7 +678,10 @@ export function sessionSeconds(
  * category wrong, and a decision in a component is a decision no test sees.
  */
 export function categoryShape(category: Workout["category"]) {
-  const usesStations = category !== "Strength";
+  // A Solidcore class and a tennis match are their time and their burn:
+  // there is nothing in them to list as stations.
+  const timedOnly = category === "Solidcore" || category === "Tennis";
+  const usesStations = category !== "Strength" && !timedOnly;
   // MetCon and Endurance arrive with a circuit. Anything else that shows
   // stations has to let you name them, or the panel asks for something it
   // gives you no way to provide.
@@ -691,12 +694,35 @@ export function categoryShape(category: Workout["category"]) {
     isRun: category === "Endurance",
     /** Each station says whether it is MetCon or endurance work. */
     isMixed,
+    /** The time and the burn are the whole record. */
+    timedOnly,
     /**
-     * A goal time for the whole session. MetCon has its circuit and its cap,
-     * so a goal on top of them is one more box nobody fills.
+     * A goal time for the whole session, for work done against the clock. MetCon
+     * has its circuit and its cap, so a goal on top of them is one more box
+     * nobody fills; lifts, a class and a match are not timed against anything.
      */
-    takesGoal: category !== "MetCon",
+    takesGoal: category === "Endurance" || category === "Mixed" || category === "Other",
   };
+}
+
+/**
+ * The type a new session opens on: the latest session's, for whoever it is
+ * logged for, since a week of training repeats itself. Mixed, which shows
+ * every part of the form, only when there is nothing to go on. YTW is a lift
+ * now, so a session saved as one opens a Strength session.
+ */
+export function newSessionType(
+  workouts: readonly Pick<Workout, "athlete" | "day" | "time" | "category">[],
+  sides: readonly Athlete[],
+): Workout["category"] {
+  let latest: (typeof workouts)[number] | undefined;
+  for (const workout of workouts) {
+    if (!sides.includes(workout.athlete)) continue;
+    const key = `${workout.day} ${workout.time ?? ""}`;
+    if (!latest || key > `${latest.day} ${latest.time ?? ""}`) latest = workout;
+  }
+  if (!latest) return "Mixed";
+  return latest.category === "YTW" ? "Strength" : latest.category;
 }
 
 /**

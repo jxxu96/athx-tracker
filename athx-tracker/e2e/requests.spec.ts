@@ -10,10 +10,13 @@ async function signIn(page: Page) {
 
 const log = (page: Page) =>
   page.locator("section").filter({ has: page.getByRole("heading", { name: "Requests" }) });
+/** The box opens folded to its line. */
+const open = (page: Page) => log(page).getByRole("button", { name: "Expand Requests" }).click();
 
 test("ideas are logged at the bottom of Today and kept out of the Log", async ({ page }) => {
   await signIn(page);
   const requests = log(page);
+  await open(page);
   await expect(page.getByRole("heading", { name: "Last session" })).toHaveCount(0);
   await expect(page.locator("main h2").last()).toHaveText("Requests");
   await expect(requests.getByText("Nothing asked for yet.")).toBeVisible();
@@ -30,6 +33,7 @@ test("ideas are logged at the bottom of Today and kept out of the Log", async ({
 
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Today", exact: true }).click();
   await page.reload();
+  await open(page);
   await expect(log(page).getByText("Show keybinds in Setup")).toBeVisible();
 
   await log(page).getByRole("button", { name: "Mark done: Show keybinds in Setup" }).click();

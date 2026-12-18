@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/form-controls";
 import { Keybinds } from "@/components/keybinds";
+import { setupField } from "@/lib/setup-link";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { toast } from "sonner";
 import { api, formatDay, message, newId } from "@/lib/client";
@@ -65,11 +66,14 @@ const eachLift = <T,>(value: (key: ProgressLift) => T) =>
     ProgressLift,
     T
   >;
+// Zero is no target, so it shows as an empty box saying so, like every other
+// box in Setup with nothing in it, rather than as a target of 0.
+const shownTarget = (value: number) => (value > 0 ? String(value) : "");
 const toDraft = (macros: Macros): MacroDraft => ({
-  calories: String(macros.calories),
-  protein: String(macros.protein),
-  carbs: String(macros.carbs),
-  fat: String(macros.fat),
+  calories: shownTarget(macros.calories),
+  protein: shownTarget(macros.protein),
+  carbs: shownTarget(macros.carbs),
+  fat: shownTarget(macros.fat),
 });
 
 export function SettingsForm({
@@ -533,6 +537,7 @@ export function SettingsForm({
           </h3>
           <Field label={`Bodyweight (${weightUnit})`} hint={weightHint(athlete)}>
             <Input
+              id={setupField.bodyweight(athlete)}
               value={shownWeight(athlete)}
               inputMode="decimal"
               placeholder="Not set"
@@ -547,6 +552,7 @@ export function SettingsForm({
           <div className="grid grid-cols-2 gap-3">
             <Field label={`Height (${heightUnit(weightUnit)})`}>
               <Input
+                id={setupField.height(athlete)}
                 value={height[athlete]}
                 inputMode="decimal"
                 placeholder="Not set"
@@ -567,17 +573,19 @@ export function SettingsForm({
               />
             </Field>
           </div>
-          <p className="text-[11px] text-muted-foreground">
-            {restingFor(athlete) !== null
-              ? `Resting energy ~${formatAmount(Math.round(restingFor(athlete)! / 10) * 10)} kcal a day`
-              : "With bodyweight, height and birth year, Fuel counts resting energy as well as training."}
-          </p>
+          {restingFor(athlete) !== null ? (
+            <p className="text-[11px] text-muted-foreground">
+              Resting energy ~{formatAmount(Math.round(restingFor(athlete)! / 10) * 10)} kcal a day
+            </p>
+          ) : null}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {MACRO_FIELDS.map(({ key, label, unit }) => (
               <Field key={key} label={`${label} (${unit})`}>
                 <Input
+                  id={setupField.target(athlete, key)}
                   value={targets[athlete][key]}
                   inputMode="decimal"
+                  placeholder="Not set"
                   onChange={(event) =>
                     setTargets((current) => ({
                       ...current,
@@ -591,7 +599,7 @@ export function SettingsForm({
         </section>
       ))}
 
-      <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
+      <section id={setupField.lifts} className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
         <h3 className="text-sm font-semibold">Lift targets</h3>
         {(["hippos", "gators"] as const).map((athlete) => (
           <fieldset key={athlete} className="space-y-3">
@@ -606,6 +614,7 @@ export function SettingsForm({
               {FOLLOWED_LIFTS[athlete].map(({ key, name }) => (
                 <Field key={key} label={`${name} ${liftReps(key)}RM (${weightUnit})`}>
                   <Input
+                    id={setupField.lift(athlete, key)}
                     value={liftTargets[athlete][key]}
                     inputMode="decimal"
                     placeholder="Not set"
@@ -634,6 +643,7 @@ export function SettingsForm({
           ).map(({ key, label, mode, placeholder }) => (
             <Field key={key} label={label}>
               <Input
+                id={setupField.goal(key)}
                 value={raceGoals[key]}
                 inputMode={mode}
                 placeholder={placeholder}
@@ -693,12 +703,7 @@ export function SettingsForm({
 
       <section className="rounded-2xl border bg-card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold">Theme</h3>
-            <p className="text-[11px] text-muted-foreground">
-              Kept on this phone and applied at once, without Save.
-            </p>
-          </div>
+          <h3 className="min-w-0 text-sm font-semibold">Theme</h3>
           <ThemeToggle />
         </div>
       </section>
@@ -745,7 +750,7 @@ export function SettingsForm({
         {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
       </section>
 
-      <section className="space-y-3 rounded-2xl border bg-card p-4 text-xs text-muted-foreground sm:p-5">
+      <section id={setupField.estimator} className="space-y-3 rounded-2xl border bg-card p-4 text-xs text-muted-foreground sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p>
             Meal estimates:{" "}
@@ -765,13 +770,6 @@ export function SettingsForm({
             </Button>
           ) : null}
         </div>
-        {grokReady ? (
-          <p className="text-[11px]">
-            The test estimates a real meal, so it says why a provider failed
-            rather than only whether it answered. A failed one costs nothing; a
-            successful one uses a single estimate from the day&apos;s sixty.
-          </p>
-        ) : null}
         {probe ? (
           <p
             className={probe.status === "ready" ? "text-foreground" : "text-destructive"}
@@ -779,10 +777,6 @@ export function SettingsForm({
             {probe.detail}
           </p>
         ) : null}
-        <p>
-          Everything you log is shared between the two of you and stored with this
-          site.
-        </p>
         <form action="/logout" method="post">
           <button
             type="submit"

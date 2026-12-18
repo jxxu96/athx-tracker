@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Flame } from "lucide-react";
 import { CalorieBar, FUEL_OVER_HATCH, type CalorieSlice } from "@/components/today/calorie-bar";
 import { CollapsibleCard } from "@/components/collapsible-card";
+import { SetupLink } from "@/components/setup-link";
 import { Input } from "@/components/ui/input";
 import { ATHLETES, type Macros, type RecordItem, type Settings } from "@/lib/domain";
 import { bodyweightOn, type BodyweightHistory } from "@/lib/bodyweight";
@@ -27,6 +28,7 @@ import {
 } from "@/lib/fuel";
 import { FUEL_PRESETS, fuelPresetWindow } from "@/lib/fuel-presets";
 import { needsFetch } from "@/lib/session-calendar";
+import { setupField } from "@/lib/setup-link";
 import type { JournalSummary } from "@/lib/summary";
 
 const SPANS = [
@@ -318,7 +320,8 @@ function AthleteFuelCard({
           ) : null}
           {MACRO_KEYS.every(({ key }) => fuel.dailyTarget[key] === 0) ? (
             <p className="text-xs text-muted-foreground">
-              No daily targets set yet. Add them in Setup.
+              No daily targets set yet.{" "}
+              <SetupLink field={setupField.targets(athlete)}>Add them in Setup</SetupLink>.
             </p>
           ) : null}
         </>
@@ -339,10 +342,16 @@ function AthleteFuelCard({
           ) : fuel.burnKnown ? (
             <>
               {" "}<strong className="font-semibold text-foreground">{formatAmount(fuel.burned)} kcal</strong>
-              {" · "}Training only. Add a height and birth year in Setup to count resting energy too.
+              {" · "}Training only.{" "}
+              <SetupLink field={setupField.height(athlete)}>Add a height and birth year in Setup</SetupLink>{" "}
+              to count resting energy too.
             </>
           ) : (
-            <>{" · "}Add a bodyweight in Setup to estimate calories burned.</>
+            <>
+              {" · "}
+              <SetupLink field={setupField.bodyweight(athlete)}>Add a bodyweight in Setup</SetupLink>{" "}
+              to estimate calories burned.
+            </>
           )}
         </p>
         {fuel.untimed > 0 ? (
@@ -580,7 +589,7 @@ export function Fuel({
           </div>
           {together > 0 ? (
             <p className="mt-4 text-xs text-muted-foreground">
-              {together} together session{together === 1 ? "" : "s"} not included.
+              {together} Both session{together === 1 ? "" : "s"} not included.
               A shared session has no single bodyweight.
             </p>
           ) : null}

@@ -4,6 +4,7 @@ import {
   MET_BY_CATEGORY,
   categoryName,
   categoryShape,
+  newSessionType,
   defaultContext,
   sessionSeconds,
   presetElapsed,
@@ -319,15 +320,25 @@ test("every category offers some way to record what you did", () => {
     const shape = categoryShape(category);
     const circuit = category === "MetCon" || category === "Endurance";
     assert.ok(
-      shape.usesLifts || shape.usesCustomStations || circuit,
+      shape.usesLifts || shape.usesCustomStations || circuit || shape.timedOnly,
       `${category} offers nothing to fill in`,
     );
   }
 });
 
-test("every category but MetCon takes a goal time", () => {
+test("only work against the clock takes a goal time", () => {
+  // Not MetCon, which has its circuit and cap, nor lifts, a class or a match.
+  const timed = ["Endurance", "Mixed", "Other"];
   for (const category of CATEGORIES)
-    assert.equal(categoryShape(category).takesGoal, category !== "MetCon", category);
+    assert.equal(categoryShape(category).takesGoal, timed.includes(category), category);
+});
+
+test("Solidcore and tennis list no stations", () => {
+  for (const category of ["Solidcore", "Tennis"] as const) {
+    const shape = categoryShape(category);
+    assert.equal(shape.usesStations, false, category);
+    assert.equal(shape.timedOnly, true, category);
+  }
 });
 
 test("only the run category is treated as a run", () => {
@@ -492,4 +503,24 @@ test("a time box takes digits from a number pad and puts the colon in", () => {
   assert.equal(typedClock("12345678"), "1234:56");
   assert.equal(typedClock(""), "");
   for (const text of ["2530", "253", "0530", "9000"]) assert.ok(Number.isFinite(parseTime(typedClock(text))));
+});
+
+test("a new session opens on the type of the latest one logged for its athletes", () => {
+  const session = (athlete: Workout["athlete"], day: string, category: Workout["category"], time?: string) =>
+    ({ athlete, day, category, ...(time ? { time } : {}) });
+  const workouts = [
+    session("hippos", "2026-12-10", "Strength", "18:00"),
+    session("hippos", "2026-12-12", "Solidcore", "07:00"),
+    session("hippos", "2026-12-12", "Tennis", "17:00"),
+    session("gators", "2026-12-14", "MetCon"),
+    session("team", "2026-12-01", "Endurance"),
+  ];
+  assert.equal(newSessionType(workouts, ["hippos"]), "Tennis");
+  assert.equal(newSessionType(workouts, ["gators"]), "MetCon");
+  assert.equal(newSessionType(workouts, ["hippos", "gators"]), "MetCon");
+  // Nothing logged yet: Mixed shows every part of the form.
+  assert.equal(newSessionType([], ["hippos"]), "Mixed");
+  assert.equal(newSessionType(workouts, ["team"]), "Endurance");
+  // YTW is a lift now.
+  assert.equal(newSessionType([session("gators", "2026-12-15", "YTW")], ["gators"]), "Strength");
 });
