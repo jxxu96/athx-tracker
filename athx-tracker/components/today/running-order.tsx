@@ -5,11 +5,9 @@ import { ATHLETES, formatTime, formatWeight, type WeightUnit } from "@/lib/domai
 import { RACE_ATHLETES } from "@/lib/race";
 import {
   DUE_DAYS,
-  FRESH_DAYS,
   RUNNING_ORDER,
   TIMES_A_WEEK,
   TWICE_WEEKLY,
-  WEEK_DAYS,
   recency,
   seenLabel,
   seenSpoken,
@@ -270,25 +268,7 @@ export function RunningOrder({
           </tbody>
         ))}
       </table>
-      <p className="mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3 text-[11px] text-muted-foreground">
-        <span className="mr-0.5">Last done</span>
-        <Pill band="fresh">≤{FRESH_DAYS}d</Pill>
-        <Pill band="due">≤{DUE_DAYS}d</Pill>
-        <Pill band="stale">&gt;{DUE_DAYS}d or never</Pill>
-      </p>
-      <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-        <span className="mr-0.5">Last {WEEK_DAYS} days to today, lifts, run and rows</span>
-        <span className="inline-flex items-center gap-1">
-          <Mark state="done" color="var(--muted-foreground)" />
-          done
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <Mark state="missed" color="var(--muted-foreground)" />
-          not
-        </span>
-        <span>· aim {TIMES_A_WEEK}×</span>
-      </p>
-      <p className="mt-1.5 text-[11px] text-muted-foreground">
+      <p className="mt-3 border-t pt-3 text-[11px] text-muted-foreground">
         Best: your quickest at a MetCon X station, all of its work at race weight
       </p>
     </>

@@ -1,10 +1,8 @@
 # Today
 
-- **Today** — fuel for each athlete first, then each athlete's energy, then each
-  zone's progress from its first estimate to its goal (Strength's from the lift
-  targets), then a race-day estimate: the pair's Strength score, each athlete's share
-  of it, and where it would have placed among last season's mixed Lite pairs; the
-  2.4 km run times and SkiErg distance for Endurance; and the MetCon X time. The
+- **Today** — fuel for each athlete first, then each athlete's energy. Each
+  zone's progress and the race-day estimate are on Progress, under **Race day**
+  (see [Progress](progress.md)). The
   ATHX Lite running order follows: every workout of race day in the order it is
   run, the three Strength lifts, the 2.4 km run and the SkiErg, then the seven
   MetCon X stations, with the refuel and recovery breaks between zones. Beside
@@ -50,9 +48,9 @@
   right, and its bar is drawn in the same tint. Under each athlete's food is their
   expenditure, resting energy and training together, and the balance of eating
   against it: for a day, that day's; for a longer range, a day's average. See
-  [Resting energy and the balance](figures.md#resting-energy-and-the-balance). The race-day estimate, Progress and
-  Fuel over the whole journal are worked out on the server from every entry,
-  so an old best counts however much has been logged since. Under the counts,
+  [Resting energy and the balance](figures.md#resting-energy-and-the-balance). Fuel
+  over the whole journal is worked out on the server from every entry, as
+  Progress is. Under the counts,
   the last 7 days list each session, including its time, what it burned, and
   the whole-session estimate when the stations support one. Under that is a
   request log for features and ideas:
@@ -67,7 +65,11 @@
   A request deleted on the other phone while this one edits it is not brought
   back: the save says it has been deleted, and it goes from this phone too.
   Tap any box away from its buttons to fold it to one line, such as this
-  week's counts, and see what is under it; tap again to open it. The days to
+  week's counts, and see what is under it; tap again to open it. The running
+  order, the sessions and the requests open folded to their line, since they
+  are looked at rather than logged in each day; Fuel and Energy open unfolded.
+  A pointer to Setup, such as "Add them in Setup" under Fuel, opens Setup on
+  the field it means (`components/setup-link.tsx`). The days to
   go are a chip at the left of the header, "295 d", and read out in full to a
   screen reader.
   **Energy** is how each of you feels, out of 10, from 1 (exhausted) to 10

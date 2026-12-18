@@ -89,7 +89,7 @@ export function WeeklyReview({ records, today, unit }: { records: RecordItem[]; 
         {selected !== thisWeek ? <Button type="button" size="sm" variant="outline" onClick={() => setSelected(thisWeek)}>This week</Button> : null}
       </section>
       {(["hippos", "gators"] as const).map((athlete) => <AthleteReview key={athlete} records={records} athlete={athlete} selected={selected} today={today} unit={unit} />)}
-      {team > 0 ? <p className="text-xs text-muted-foreground">{team} Together session{team === 1 ? " has" : "s have"} no individual athlete and {team === 1 ? "is" : "are"} excluded from these athlete summaries.</p> : null}
+      {team > 0 ? <p className="text-xs text-muted-foreground">{team} Both session{team === 1 ? " has" : "s have"} no individual athlete and {team === 1 ? "is" : "are"} excluded from these athlete summaries.</p> : null}
     </div>
   );
 }

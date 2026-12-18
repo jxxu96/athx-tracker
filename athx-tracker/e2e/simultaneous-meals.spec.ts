@@ -104,6 +104,10 @@ test("a meal set aside mid-estimate goes on estimating, and each answer lands on
   await page.getByRole("button", { name: "Save meal", exact: true }).click();
   await expect(section(page, "Today")).toHaveAttribute("aria-current", "page");
   await section(page, "Meal").click();
+  // Its popup stays until sent away, under the header and over the top of the
+  // page, where the drafts are: a tap sends it away.
+  await notice(page, "Salmon plate").getByText("Meal estimate ready").click();
+  await expect(notice(page, "Salmon plate")).toHaveCount(0);
   await drafts(page).getByRole("button", { name: "Open draft: Salmon plate" }).click();
   await expect(shown(page).getByLabel("Meal description")).toHaveValue("Salmon and potatoes");
   await expect(shown(page).getByLabel("Calories (kcal)")).toHaveValue("540");

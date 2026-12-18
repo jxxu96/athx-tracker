@@ -26,6 +26,12 @@ async function signIn(page: Page) {
   await expect(page.getByRole("button", { name: "Session", exact: true })).toBeVisible();
 }
 
+/** The estimate and each zone's progress are on Progress, under Race day. */
+async function openRaceDay(page: Page) {
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Progress", exact: true }).click();
+  await page.getByRole("group", { name: "Progress view" }).getByRole("button", { name: "Race day" }).click();
+}
+
 async function log(page: Page, sessions: Session[]) {
   await page.evaluate(async (sessions) => {
     for (const session of sessions) {
@@ -91,6 +97,7 @@ test.beforeEach(async ({ page }) => {
 
 test("with nothing logged, each part of the estimate says what it needs", async ({ page }) => {
   await page.reload();
+  await openRaceDay(page);
   const strength = page.getByRole("group", { name: "Strength estimate" });
   await expect(strength).toContainText(
     "Still to log: Hippos shoulder to overhead, back squat and deadlift; Gators shoulder to overhead, back squat and deadlift.",
@@ -112,6 +119,7 @@ test("the run and the SkiErg each show before the other is logged", async ({ pag
     { athlete: "gators", category: "Mixed", segments: [piece("Ski erg", 2000, "m", 480)] },
   ]);
   await page.reload();
+  await openRaceDay(page);
   const endurance = page.getByRole("group", { name: "Endurance estimate" });
   // The metres skied, the zone's figure, need both runs and both of you on the erg.
   await expect(endurance).not.toContainText("m SkiErg");
@@ -162,6 +170,7 @@ test("the race-day estimate covers all three zones from what is logged", async (
     { athlete: "hippos", category: "MetCon", seconds: sum(hippos), segments: circuit(hippos) },
   ]);
   await page.reload();
+  await openRaceDay(page);
 
   // Pounds by default: each lift converted on its own, and the totals add what is shown.
   const strength = page.getByRole("group", { name: "Strength estimate" });
@@ -205,6 +214,7 @@ test("the race-day estimate covers all three zones from what is logged", async (
 
   for (const theme of ["Light", "Dark"]) {
     await chooseTheme(page, theme as "Light" | "Dark");
+    await openRaceDay(page);
     await audit(page, `${theme} theme`);
   }
 });
@@ -231,6 +241,7 @@ test("a best older than the loaded slice is in the estimate without loading it",
     }
   });
   await page.reload();
+  await openRaceDay(page);
 
   const strength = page.getByRole("group", { name: "Strength estimate" });
   // 90 kg, in the pounds the screen opens in.
@@ -260,6 +271,7 @@ test("the pair's Strength is placed among 2026's mixed Lite pairs, live", async 
     },
   ]);
   await page.reload();
+  await openRaceDay(page);
 
   // On 2026's lifts: Hippos 32 + 40 + 67, Gators 54 + 63 + 96.
   const field = FIELD_DATA.strength;
@@ -275,6 +287,7 @@ test("the pair's Strength is placed among 2026's mixed Lite pairs, live", async 
 
   for (const theme of ["Light", "Dark"]) {
     await chooseTheme(page, theme as "Light" | "Dark");
+    await openRaceDay(page);
     await audit(page, `${theme} theme`);
   }
 });
@@ -312,6 +325,7 @@ test("Progress measures each zone from its first estimate to its goal, Strength'
     });
   });
   await page.reload();
+  await openRaceDay(page);
 
   // 120 + 180 on 5 Oct, 120 + 240 now. The goal is 40 + 72 + 90 and
   // 80 + 108 + 144: 60 of the 234 kg from start to goal.
@@ -336,6 +350,7 @@ test("Progress measures each zone from its first estimate to its goal, Strength'
 
   for (const theme of ["Light", "Dark"]) {
     await chooseTheme(page, theme as "Light" | "Dark");
+    await openRaceDay(page);
     await audit(page, `${theme} theme`);
   }
 });

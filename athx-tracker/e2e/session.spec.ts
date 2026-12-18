@@ -45,8 +45,8 @@ const elapsed = (page: Page) => page.getByLabel(/elapsed time$/);
 // The title field is labelled "Session" and the lift load by its unit.
 const title = (page: Page) => page.getByLabel("Session", { exact: true });
 
-const formatButton = (page: Page, name: "Hippos" | "Gators" | "Pairs") =>
-  page.getByRole("group", { name: "Format" }).getByRole("button", { name });
+const formatButton = (page: Page, name: "Hippos" | "Gators" | "Both") =>
+  page.getByRole("group", { name: "Athlete" }).getByRole("button", { name });
 
 const athlete = (page: Page, name: string) =>
   page.getByRole("group", { name: "Logging for" }).getByRole("button", { name });
@@ -231,13 +231,13 @@ test("the session boxes take the colour of who is training", async ({ page }) =>
   await expect(formatButton(page, "Hippos")).toHaveAttribute("data-athlete-outline", "hippos");
   await expect(athlete(page, "Hippos")).toHaveAttribute("data-athlete-outline", "hippos");
   await expect(card).toHaveAttribute("data-athlete-outline", "hippos");
-  await expect(formatButton(page, "Pairs")).not.toHaveAttribute("data-athlete-outline");
+  await expect(formatButton(page, "Both")).not.toHaveAttribute("data-athlete-outline");
   const pink = await ring();
   expect(pink).toContain(colors.hippos);
   expect(pink).not.toContain(colors.gators);
 
-  await formatButton(page, "Pairs").click();
-  await expect(formatButton(page, "Pairs")).toHaveAttribute("data-athlete-outline", "both");
+  await formatButton(page, "Both").click();
+  await expect(formatButton(page, "Both")).toHaveAttribute("data-athlete-outline", "both");
   await expect(card).toHaveAttribute("data-athlete-outline", "both");
   const split = await ring();
   expect(split).toContain(colors.hippos);
@@ -245,7 +245,7 @@ test("the session boxes take the colour of who is training", async ({ page }) =>
 
   await formatButton(page, "Gators").click();
   await expect(formatButton(page, "Gators")).toHaveAttribute("data-athlete-outline", "gators");
-  await expect(formatButton(page, "Pairs")).not.toHaveAttribute("data-athlete-outline");
+  await expect(formatButton(page, "Both")).not.toHaveAttribute("data-athlete-outline");
   await expect(card).toHaveAttribute("data-athlete-outline", "gators");
   const green = await ring();
   expect(green).toContain(colors.gators);
@@ -257,7 +257,7 @@ test("format names who is training and matches the switch", async ({ page }) => 
   await expect(athlete(page, "Hippos")).toHaveAttribute("aria-pressed", "true");
   await athlete(page, "Both").click();
   await openSession(page);
-  await expect(formatButton(page, "Pairs")).toHaveAttribute("aria-pressed", "true");
+  await expect(formatButton(page, "Both")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel(/elapsed time$/)).toHaveCount(2);
 
   await formatButton(page, "Gators").click();
@@ -269,9 +269,9 @@ test("format names who is training and matches the switch", async ({ page }) => 
   await expect(formatButton(page, "Hippos")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel(/elapsed time$/)).toHaveCount(1);
 
-  await formatButton(page, "Pairs").click();
+  await formatButton(page, "Both").click();
   await expect(athlete(page, "Both")).toHaveAttribute("aria-pressed", "true");
-  await expect(formatButton(page, "Pairs")).toHaveAttribute("aria-pressed", "true");
+  await expect(formatButton(page, "Both")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel(/elapsed time$/)).toHaveCount(2);
 });
 
@@ -373,8 +373,8 @@ test("pairs on an open edit stays one record", async ({ page }) => {
   await openLog(page);
   await page.getByLabel("Edit entry").click();
   await expect(formatButton(page, "Gators")).toHaveAttribute("aria-pressed", "true");
-  await formatButton(page, "Pairs").click();
-  await expect(formatButton(page, "Pairs")).toHaveAttribute("aria-pressed", "true");
+  await formatButton(page, "Both").click();
+  await expect(formatButton(page, "Both")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel(/elapsed time$/)).toHaveCount(1);
   await page.getByRole("button", { name: "Update session" }).click();
   await expect.poll(async () =>
@@ -471,7 +471,7 @@ test("a time box opens the number pad and puts the colon in", async ({ page }) =
 
 test("a MetCon asks for no goal time and saves none", async ({ page }) => {
   await openSession(page);
-  await typeSelect(page).selectOption("Strength");
+  await typeSelect(page).selectOption("Endurance");
   await expect(page.getByLabel("Goal time")).toBeVisible();
   // Typed under another type, then out of sight: it must not ride along.
   await page.getByLabel("Goal time").fill("12:00");
@@ -538,6 +538,7 @@ test("a partial session shows its finish on the log, and an untimed one does not
   const finish = `At this pace, the whole session is about ${formatTime(projected!.estimate)}.`;
 
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Today", exact: true }).click();
+  await page.getByRole("button", { name: "Expand Sessions" }).click();
   await expect(page.getByText(finish)).toBeVisible();
 
   await openLog(page);
@@ -593,6 +594,7 @@ test("a session reports what it burned, once it can", async ({ page }) => {
   // And in the week's sessions, which is where Today shows the latest one.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Today", exact: true }).click();
   const sessions = page.locator("section").filter({ has: page.getByRole("heading", { name: "Sessions" }) });
+  await sessions.getByRole("button", { name: "Expand Sessions" }).click();
   await expect(sessions.getByText("60:00", { exact: true })).toBeVisible();
   await expect(sessions.getByText(/~620 kcal/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Last session" })).toHaveCount(0);

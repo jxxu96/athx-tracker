@@ -1,15 +1,19 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { PASSPHRASE } from "../playwright.config.ts";
 
+const log = (page: Page) =>
+  page.locator("section").filter({ has: page.getByRole("heading", { name: "Requests" }) });
+/** The box opens folded to its line. */
+const open = (page: Page) => log(page).getByRole("button", { name: "Expand Requests" }).click();
+
+/** Signs in and opens the Requests box, which opens folded. */
 async function signIn(page: Page) {
   await page.goto("/login");
   await page.getByLabel("Passphrase").fill(PASSPHRASE);
   await page.getByRole("button", { name: "Open journal" }).click();
   await expect(page.getByRole("button", { name: "Today", exact: true })).toBeVisible();
+  await open(page);
 }
-
-const log = (page: Page) =>
-  page.locator("section").filter({ has: page.getByRole("heading", { name: "Requests" }) });
 
 /** The other phone: its own browser, signed in on its own. */
 async function otherPhone(browser: Browser, baseURL: string | undefined) {
@@ -44,6 +48,7 @@ test("ideas are logged at the bottom of Today and kept out of the Log", async ({
 
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Today", exact: true }).click();
   await page.reload();
+  await open(page);
   await expect(log(page).getByText("Show keybinds in Setup")).toBeVisible();
 
   await log(page).getByRole("button", { name: "Mark done: Show keybinds in Setup" }).click();
@@ -88,6 +93,8 @@ test("a request is edited where it stands, keeping its place and whether it is d
   await expect(requests.getByRole("button", { name: "Reopen: Dark mode toggle" })).toBeVisible();
 
   await page.reload();
+  await open(page);
+
   await expect(log(page).getByText("Dark mode toggle", { exact: true })).toBeVisible();
   await expect(log(page).getByText("Dark mode toggel")).toHaveCount(0);
   await expect(log(page).getByRole("button", { name: "Reopen: Dark mode toggle" })).toBeVisible();
@@ -115,6 +122,7 @@ test("wording saved on one phone keeps a Done marked on the other meanwhile, and
     // Both stand: the new wording, still done, here and on the other phone.
     await expect(log(page).getByRole("button", { name: "Reopen: Weekly digest by email" })).toBeVisible();
     await other.page.reload();
+    await open(other.page);
     await expect(log(other.page).getByRole("button", { name: "Reopen: Weekly digest by email" })).toBeVisible();
 
     // Done on one phone does not undo wording changed on the other, either.
@@ -135,6 +143,7 @@ test("wording saved on one phone keeps a Done marked on the other meanwhile, and
     await expect(page.getByText("That request has been deleted.")).toBeVisible();
     await expect(log(page).getByText("Nothing asked for yet.")).toBeVisible();
     await page.reload();
+    await open(page);
     await expect(log(page).getByText("Nothing asked for yet.")).toBeVisible();
     await expect(log(page).getByText("Brought back?")).toHaveCount(0);
   } finally {
@@ -168,6 +177,7 @@ test("a change made without a connection waits as only what changed, and joins t
     await expect(waiting).toHaveCount(0);
     await expect(log(page).getByRole("button", { name: "Reopen: Rest timer between rounds" })).toBeVisible();
     await other.page.reload();
+    await open(other.page);
     await expect(log(other.page).getByRole("button", { name: "Reopen: Rest timer between rounds" })).toBeVisible();
 
     await log(page).getByRole("button", { name: "Delete: Rest timer between rounds" }).click();

@@ -108,7 +108,7 @@ const FORMAT_OPTIONS: readonly {
   { value: "gators", label: "Gators", dots: [ATHLETES.gators.color] },
   {
     value: "pairs",
-    label: "Pairs",
+    label: "Both",
     dots: [ATHLETES.hippos.color, ATHLETES.gators.color],
   },
 ];
@@ -123,9 +123,9 @@ export function FormatButtons({
   return (
     <div>
       <Label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-        Format
+        Athlete
       </Label>
-      <div role="group" aria-label="Format" className="grid grid-cols-3 gap-1.5">
+      <div role="group" aria-label="Athlete" className="grid grid-cols-3 gap-1.5">
         {FORMAT_OPTIONS.map((option) => {
           const selected = value === option.value;
           return (

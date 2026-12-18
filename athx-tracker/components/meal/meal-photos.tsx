@@ -344,13 +344,6 @@ export function MealPhotos({ state, disabled = false, held = false, active = tru
           background again, it keeps them; photos added here replace them.
         </p>
       ) : null}
-      {photos.length ? (
-        <p className="text-[11px] text-muted-foreground">
-          Up to {PHOTO_LIMIT} photos: another angle, a label or the menu helps, and food seen twice counts
-          once. Sent with each estimate and not kept: the meal saves its figures and what the estimate saw.
-          Saved to estimate in the background, they wait on the server until it is done.
-        </p>
-      ) : null}
     </div>
   );
 }

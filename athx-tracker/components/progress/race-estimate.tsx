@@ -1,5 +1,6 @@
 "use client";
 
+import { SetupLink } from "@/components/setup-link";
 import { formatDay } from "@/lib/client";
 import {
   ATHLETES,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/domain";
 import { FIELD, FIELD_LIFTS, type StrengthPlacing } from "@/lib/field";
 import { formatAmount } from "@/lib/fuel";
+import { setupField } from "@/lib/setup-link";
 import {
   ENDURANCE,
   METCON_CAP_SECONDS,
@@ -428,15 +430,6 @@ const scoreText = (zone: RaceZone, score: number, unit: WeightUnit) =>
       ? `${formatAmount(score)}\u00a0m`
       : formatTime(score);
 
-/** Where each zone stands now, on one line for a folded box. */
-export function raceLine(estimate: ReturnType<typeof raceEstimate>, unit: WeightUnit) {
-  const current = scoresIn(estimate, unit);
-  return RACE_ZONES.map(({ key, name }) => {
-    const now = current[key];
-    return `${name} ${now === null ? "—" : scoreText(key, now, unit)}`;
-  }).join(" · ");
-}
-
 /**
  * Each zone from its first estimate to the goal set in Setup, with where the
  * pair is now. The bar is the share of that distance covered, so falling back
@@ -460,8 +453,7 @@ export function RaceProgress({
   const current = scoresIn(estimate, unit);
   return (
     <div>
-      {/* Clear of the box's fold button in the corner. */}
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 pr-8">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-muted-foreground">
           Progress
         </h2>
@@ -506,8 +498,8 @@ export function RaceProgress({
                   {goal > 0
                     ? `${reached ? "Reached" : "Goal"} ${scoreText(key, goal, unit)}`
                     : key === "strength"
-                      ? "Needs all six lift targets"
-                      : "No goal in Setup"}
+                      ? <SetupLink field={setupField.lifts}>Needs all six lift targets</SetupLink>
+                      : <SetupLink field={setupField.goal(key)}>No goal in Setup</SetupLink>}
                 </span>
               </p>
             </div>

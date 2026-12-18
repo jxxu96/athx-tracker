@@ -41,6 +41,7 @@
   that have no figures yet (`servedItems`, `withAmount` and `itemWithEstimate`
   in `lib/meal-ingredients.ts`). A meal typed and not
   saved yet is kept as a draft; see [Drafts](meal-estimates.md#drafts).
+  **Save meal** sticks above the bottom bar, as Session's and Setup's do.
   A meal of two or more items offers **Expand into N items** under its
   figures. The items come from the estimate's working, which lists each item
   with its own figures in brackets. A meal written as several dishes, cut as

@@ -112,7 +112,6 @@ test("each main lift shows its start, latest, best and target, at the race's rep
   // The 175 lb jerk target is shoulder to overhead's, over the 135 lb press.
   await expect(total).toContainText("765 lb");
   await expect(total).not.toContainText("kg");
-  await expect(total).toContainText("Shoulder to overhead 1RM, back squat 2RM and deadlift 3RM");
   const order = await jerk.locator("[data-progress-mark]").evaluateAll((nodes) =>
     nodes
       .map((node) => ({
@@ -174,8 +173,6 @@ test("each main lift shows its start, latest, best and target, at the race's rep
     .toContainText("Not logged yet · no target");
   await expect(page.getByRole("group", { name: "Hippos overhead press" })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Gators push press" })).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "Hippos total" }))
-    .toContainText("Shoulder to overhead 1RM, back squat 2RM and deadlift 3RM");
 });
 
 test("a best carried down from fewer reps is marked apart from one lifted", async ({ page }) => {

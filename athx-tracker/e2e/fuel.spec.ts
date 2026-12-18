@@ -9,12 +9,13 @@ async function signIn(page: Page) {
   await expect(page.getByRole("button", { name: "Session", exact: true })).toBeVisible();
 }
 
-test("together is purple", async ({ page }) => {
+test("both of you are purple", async ({ page }) => {
   await signIn(page);
   const sessions = page.locator("section").filter({ has: page.getByRole("heading", { name: "Sessions" }) });
+  await sessions.getByRole("button", { name: "Expand Sessions" }).click();
   await expect(sessions.getByRole("columnheader", { name: "This week" })).toBeVisible();
   await expect(sessions.getByRole("columnheader", { name: "Last 7 D" })).toBeVisible();
-  const bars = sessions.getByRole("row", { name: /^Together/ }).locator(".h-full");
+  const bars = sessions.getByRole("row", { name: /^Both/ }).locator(".h-full");
   await expect(bars).toHaveCount(2);
   for (const bar of await bars.all()) await expect(bar).toHaveCSS("background-color", "rgb(109, 40, 217)");
 });
