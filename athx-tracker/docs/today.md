@@ -54,7 +54,10 @@
   the whole-session estimate when the stations support one. Under that is a
   request log for features and ideas:
   shared between the two of you, kept with the journal, and not listed in the
-  Log. Mark one done when it has been dealt with, or delete it.
+  Log. Mark one done when it has been dealt with, or delete it. The pencil
+  beside it opens its wording where it stands, to change without deleting it
+  and writing it again; it keeps its day, its time and whether it is done.
+  Escape or Cancel leaves it as it was.
   Tap any box away from its buttons to fold it to one line, such as this
   week's counts, and see what is under it; tap again to open it. The days to
   go are a chip at the left of the header, "295 d", and read out in full to a
