@@ -53,12 +53,13 @@ import { athleteOutline } from "@/lib/athlete-outline";
 import { bodyweightHistory } from "@/lib/bodyweight";
 import { bestLine, type NewBest } from "@/lib/bests";
 import { markSavedHere } from "@/lib/partner-bests";
-import { api, isMeal, isWorkout, message, newId, sortRecords } from "@/lib/client";
+import { api, isMeal, isRequest, isWorkout, message, newId, sortRecords } from "@/lib/client";
 import { draftsElsewhere, refreshElsewhere, releaseWhenCached } from "@/lib/draft-locks";
 import {
   applyOutbox,
   changeOutbox,
   changesWaiting,
+  enqueueChange,
   enqueueDelete,
   enqueueSave,
   outboxSnapshot,
@@ -71,6 +72,7 @@ import {
   withdrawSave,
 } from "@/lib/outbox";
 import { sendWaitingPhotos } from "@/lib/photo-outbox";
+import { applyRequestChange, mergeRequestChanges, type RequestChange } from "@/lib/request-change";
 import { journalSummary, type JournalSummary } from "@/lib/summary";
 import { heldFrom as sliceHeldFrom } from "@/lib/session-calendar";
 import {
@@ -158,6 +160,17 @@ function postRecord(record: RecordItem) {
     signal: timeout(SAVE_TIMEOUT_MS),
   });
 }
+
+/** Only what changed on a request, applied by the server to the one it holds. */
+function patchRequest(id: string, change: RequestChange) {
+  return api<{ record: FeatureRequest }>("/api/records", {
+    method: "PATCH",
+    body: JSON.stringify({ id, ...change }),
+    signal: timeout(SAVE_TIMEOUT_MS),
+  });
+}
+
+const gone = (error: unknown) => (error as { status?: number }).status === 404;
 
 function deleteRecord(id: string) {
   return api<{ ok: true }>("/api/records", {
@@ -841,6 +854,40 @@ export function Tracker({
     }
   }, [persist]);
 
+  /**
+   * A request's new wording, or Done or Reopen, sent as only what changed, so
+   * the server applies it to the request as it stands there and what the
+   * other phone changed meanwhile is kept. One still waiting to be saved
+   * whole takes the change into that save instead. One deleted on the other
+   * phone is refused rather than brought back, and goes from this one too.
+   */
+  const changeRequest = useCallback(async (id: string, change: RequestChange) => {
+    const waiting = outboxSnapshot().find((entry) => (entry.op === "save" ? entry.record.id : entry.id) === id);
+    if (waiting?.op === "save" && waiting.record.kind === "request")
+      return saveRequest(applyRequestChange(waiting.record, change));
+    const earlier = waiting?.op === "change" ? waiting : undefined;
+    try {
+      const { record } = await patchRequest(id, earlier ? mergeRequestChanges(earlier.change, change) : change);
+      if (earlier) changeOutbox((entries) => settle(entries, earlier.seq));
+      keep([record]);
+    } catch (error) {
+      if (retryable(error)) {
+        changeOutbox((entries) => enqueueChange(entries, id, change));
+        // Here as well as waiting, so it still shows once the change is sent.
+        setRecords((current) =>
+          current.map((item) => (item.id === id && isRequest(item) ? applyRequestChange(item, change) : item)));
+        toast("Saved on this phone", { description: waitingReason(error), icon: <CloudOff className="size-4" /> });
+        return;
+      }
+      if (gone(error)) {
+        if (earlier) changeOutbox((entries) => settle(entries, earlier.seq));
+        setRecords((current) => current.filter((item) => item.id !== id));
+      }
+      toast.error(message(error));
+      throw error;
+    }
+  }, [keep, saveRequest]);
+
   const remove = useCallback(async (id: string) => {
     let reason: string;
     try {
@@ -882,11 +929,18 @@ export function Tracker({
             continue;
           }
           if (entry.op === "save") bests.push(...((await postRecord(entry.record)).newBests ?? []));
+          else if (entry.op === "change") keep([(await patchRequest(entry.id, entry.change)).record]);
           else await deleteRecord(entry.id);
           changeOutbox((entries) => settle(entries, entry.seq));
           sent += 1;
         } catch (error) {
           if (retryable(error)) break;
+          // Its request was deleted meanwhile: there is nothing left to change.
+          if (entry.op === "change" && gone(error)) {
+            changeOutbox((entries) => settle(entries, entry.seq));
+            setRecords((current) => current.filter((item) => item.id !== entry.id));
+            continue;
+          }
           if (entry.op !== "photos") changeOutbox((entries) => refuse(entries, entry.seq, message(error)));
         }
       }
@@ -898,7 +952,7 @@ export function Tracker({
       announceBests(bests);
     }
     return sent;
-  }, [announceBests]);
+  }, [announceBests, keep]);
 
   /** Back to the app, or back online: send what waits, then fetch what the other phone logged. */
   const catchUp = useCallback(async (force = false) => {
@@ -1246,6 +1300,7 @@ export function Tracker({
             onCheckIn={checkIn}
             onClearCheckIn={remove}
             onSaveRequest={saveRequest}
+            onChangeRequest={changeRequest}
             onDeleteRequest={remove}
             shortcutsEnabled={shortcutsEnabled}
           />

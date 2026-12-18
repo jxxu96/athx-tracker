@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Bodyweight, Meal, RecordItem } from "./domain.ts";
+import type { Bodyweight, FeatureRequest, Meal, RecordItem } from "./domain.ts";
 import {
   OUTBOX_KEY,
   applyOutbox,
   changesWaiting,
+  enqueueChange,
   enqueueDelete,
   enqueuePhotos,
   enqueueSave,
@@ -107,4 +108,36 @@ test("a save taken back out puts back the version that waited before it", () => 
   const behind = enqueueSave(enqueuePhotos(earlier, "set", ["h"]), queued("h", "set"));
   assert.deepEqual(withdrawSave(behind, "h", earlier[0]), [behind[0], earlier[0]].sort((a, b) => a.seq - b.seq));
   assert.deepEqual(withdrawSave(behind, "h").map((entry) => entry.op), ["photos"]);
+});
+
+const idea = (id: string, text: string, done?: true): FeatureRequest => ({
+  id, kind: "request", athlete: "team", day: "2026-03-01", text, ...(done ? { done } : {}),
+});
+
+test("a request's change waits as only what changed, joined with one already waiting", () => {
+  let entries = enqueueChange([], "r", { text: "New wording" });
+  entries = enqueueChange(entries, "r", { done: true });
+  assert.deepEqual(entries, [{ seq: 2, op: "change", id: "r", change: { text: "New wording", done: true } }]);
+  assert.equal(changesWaiting(entries).length, 1);
+  // Applied to the request as this phone last had it, leaving the rest alone.
+  assert.deepEqual(applyOutbox([idea("r", "Old"), weigh("w", 80)], entries), [
+    idea("r", "New wording", true),
+    weigh("w", 80),
+  ]);
+  // Gone from the journal meanwhile: nothing to apply it to, and nothing brought back.
+  assert.deepEqual(applyOutbox([weigh("w", 80)], entries), [weigh("w", 80)]);
+});
+
+test("a change to a request still waiting to be saved whole goes into that save", () => {
+  const entries = enqueueChange(enqueueSave([], idea("r", "Typed offline")), "r", { done: true });
+  assert.deepEqual(entries, [{ seq: 2, op: "save", record: idea("r", "Typed offline", true) }]);
+});
+
+test("a change never undoes a waiting delete, nor touches a waiting save that is not a request", () => {
+  const deleting = enqueueDelete([], "r");
+  assert.equal(enqueueChange(deleting, "r", { text: "x" }), deleting);
+  const saving = enqueueSave([], weigh("w", 80));
+  assert.equal(enqueueChange(saving, "w", { done: true }), saving);
+  // And a delete replaces a waiting change, as it does a save.
+  assert.deepEqual(enqueueDelete(enqueueChange([], "r", { text: "x" }), "r"), [{ seq: 2, op: "delete", id: "r" }]);
 });

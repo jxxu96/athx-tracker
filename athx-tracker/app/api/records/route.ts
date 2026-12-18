@@ -1,10 +1,11 @@
 import { BodyTooLarge, database, guard, json, readBody, tooLarge } from "@/lib/server";
 import { newBests } from "@/lib/bests";
-import type { RecordItem, Workout } from "@/lib/domain";
+import { REQUEST_TEXT_LIMIT, type FeatureRequest, type RecordItem, type Workout } from "@/lib/domain";
 import { readRecords, readRecordsBetween, readRecordsOn } from "@/lib/journal";
 import { kickQueue } from "@/lib/queue";
 import { mealArrived, photoSetOf, releasePhotos } from "@/lib/queued-photos";
-import { daySchema, recordSchema } from "@/lib/validation";
+import { applyRequestChange } from "@/lib/request-change";
+import { daySchema, recordSchema, requestChangeSchema, requestSchema } from "@/lib/validation";
 import { ZodError } from "zod";
 
 const KINDS: RecordItem["kind"][] = ["workout", "meal", "bodyweight", "energy", "request"];
@@ -104,6 +105,35 @@ export async function POST(request: Request) {
       },
       400,
     );
+  }
+}
+
+/**
+ * A change to one request, applied to it as it is stored, so wording saved
+ * on one phone and Done marked on the other both stand. A request deleted in
+ * the meantime stays deleted: the change is refused rather than bringing it
+ * back.
+ */
+export async function PATCH(request: Request) {
+  const rejected = await guard(request, true);
+  if (rejected) return rejected;
+  try {
+    const { id, ...change } = requestChangeSchema.parse(await readBody(request));
+    const sqlite = database();
+    const record = sqlite.transaction(() => {
+      const row = sqlite.prepare("SELECT payload FROM records WHERE id = ? AND kind = 'request'").get(id) as
+        | { payload: string }
+        | undefined;
+      if (!row) return null;
+      const next = requestSchema.parse(applyRequestChange(JSON.parse(row.payload) as FeatureRequest, change));
+      sqlite.prepare("UPDATE records SET payload = ? WHERE id = ?").run(JSON.stringify(next), id);
+      return next;
+    })();
+    if (!record) return json({ error: "That request has been deleted." }, 404);
+    return json({ record });
+  } catch (error) {
+    if (error instanceof BodyTooLarge) return tooLarge();
+    return json({ error: `Check the request: write it in 1 to ${REQUEST_TEXT_LIMIT} characters.` }, 400);
   }
 }
 
