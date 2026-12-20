@@ -16,10 +16,13 @@
   for most meals. A meal logged on more than one day is offered again. Save it as
   a template to keep your own name, items and grams; tapping one fills the form,
   and the saved macros stay until you estimate again. Templates, and meals
-  offered from the log with a dashed edge, are one row of buttons that scrolls
-  sideways; **Manage templates** opens the full list to save, edit or remove
-  them, and saving the meal on the form as a template is at the end of the
-  row. Once every ingredient has its own figures, **Ingredient weights** gives
+  offered from the log with a dashed edge, are buttons that wrap onto as many
+  as three rows and scroll down past that. The search beside the heading keeps
+  those whose name or items hold every word typed, accents and case aside, in
+  the buttons and in the full list alike (`searchOffers` in
+  `lib/meal-templates.ts`). **Manage templates** opens the full list to save,
+  edit or remove them, and saving the meal on the form as a template is the
+  last button. Once every ingredient has its own figures, **Ingredient weights** gives
   each one a slider: a weighed one slides in grams, and a counted one ("2
   eggs", "250ml 2% milk") by how many, which rewrites the count in its name
   ("3 eggs", "1.5 × 250ml 2% milk"). Slid to zero, an item is an option, like a

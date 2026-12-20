@@ -8,6 +8,7 @@ import {
   itemsFromText,
   mealOffers,
   parseMealItems,
+  searchOffers,
   templateAdditions,
   templateDescription,
   upsertTemplate,
@@ -391,4 +392,22 @@ test("the meal's figures go into its boxes to a tenth, fiber still inside the ca
   );
   const close = toTenths({ calories: 1, protein: 0, carbs: 1.04, fat: 0, fiber: 1.04, alcohol: 0 });
   assert.ok(close.fiber! <= close.carbs);
+});
+
+test("a template search matches every word in the name or the items, accents aside", () => {
+  const offers = [
+    { name: "Café breakfast", items: [{ name: "eggs", grams: 100 }, { name: "sourdough toast", grams: 60 }] },
+    { name: "Chicken rice bowl", items: [{ name: "chicken thigh", grams: 150 }, { name: "white rice", grams: 200 }] },
+    { name: "Shake", items: [{ name: "whey", grams: 30 }, { name: "oat milk", grams: 0 }] },
+  ];
+  const names = (query: string) => searchOffers(offers, query).map((offer) => offer.name);
+
+  assert.deepEqual(names(""), ["Café breakfast", "Chicken rice bowl", "Shake"]);
+  assert.deepEqual(names("   "), ["Café breakfast", "Chicken rice bowl", "Shake"]);
+  assert.deepEqual(names("cafe"), ["Café breakfast"]);
+  assert.deepEqual(names("TOAST"), ["Café breakfast"]);
+  assert.deepEqual(names("rice chicken"), ["Chicken rice bowl"]);
+  assert.deepEqual(names("rice toast"), []);
+  // An option slid to zero is still part of the template.
+  assert.deepEqual(names("oat"), ["Shake"]);
 });
