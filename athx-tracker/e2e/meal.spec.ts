@@ -1079,3 +1079,15 @@ test("adding a food to a template meal offers to update the template's defaults"
     await clear();
   }
 });
+
+test("Save meal stays in reach at the top of the form, for one of you or for both", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const save = page.getByRole("button", { name: "Save meal", exact: true });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(save).toBeInViewport();
+  // A meal for both lists its dishes, and its last fieldset holds no more
+  // than the save: the bar still sticks over the whole form.
+  await loggingFor(page, "Both").click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(save).toBeInViewport();
+});

@@ -2001,14 +2001,16 @@ export function MealForm({
             {error}
           </p>
         ) : null}
-
-        {/* Sticks above the bottom bar, as Setup's and Session's do. */}
-        <div className="sticky bottom-[calc(var(--nav-height)+0.75rem)] z-10">
-          <Button type="submit" size="lg" className="w-full shadow-lg" disabled={saving || estimatingDishIds.size > 0}>
-            {saving ? "Saving…" : editing ? "Update meal" : "Save meal"}
-          </Button>
-        </div>
       </fieldset>
+      {/* Sticks above the bottom bar, as Setup's and Session's do. Outside the
+          fieldset, which would hold it to its own short stretch of the page:
+          a meal for both has only this in it. Disabled as the fieldset's
+          controls are, and while a dish is still being estimated. */}
+      <div className="sticky bottom-[calc(var(--nav-height)+0.75rem)] z-10">
+        <Button type="submit" size="lg" className="w-full shadow-lg" disabled={busy || estimatingDishIds.size > 0}>
+          {saving ? "Saving…" : editing ? "Update meal" : "Save meal"}
+        </Button>
+      </div>
       <Dialog
         open={active && refineOpen}
         onOpenChange={(open) => {
