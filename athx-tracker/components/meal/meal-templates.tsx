@@ -434,6 +434,11 @@ export const MealTemplateList = memo(function MealTemplateList({
                 aria-label="Search templates"
                 className="h-7 rounded-full pl-7 md:text-xs"
                 onChange={(event) => setQuery(event.target.value)}
+                // The list sits inside the meal form: Enter here would save
+                // the meal it holds rather than search.
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.preventDefault();
+                }}
               />
             </div>
             <Button

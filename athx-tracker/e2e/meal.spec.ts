@@ -1124,12 +1124,26 @@ test("the templates wrap onto three rows, scroll past that, and a search narrows
     expect(layout.scrollHeight).toBeGreaterThan(layout.clientHeight);
 
     const search = page.getByRole("searchbox", { name: "Search templates" });
+    // Enter searches; it does not log the meal the form holds.
+    let saves = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/records") saves += 1;
+    });
+    await bowl.click();
+    await expect(page.getByLabel("Meal", { exact: true })).toHaveValue("Kohlrabi bowl");
+    await search.fill("kohlrabi");
+    await search.press("Enter");
+    await page.waitForTimeout(500);
+    expect(saves).toBe(0);
+    await expect(page.getByLabel("Meal", { exact: true })).toHaveValue("Kohlrabi bowl");
+
     // By an item, not only the name.
     await search.fill("black rice");
     await expect(bowl).toBeVisible();
     await expect(plates).toHaveCount(0);
-    // Saving the form as a template stays offered while searching.
-    await expect(row.getByRole("button", { name: "Save this meal as a template" })).toBeVisible();
+    // Saving the form as a template stays offered while searching; filled
+    // from the bowl, it updates that one.
+    await expect(row.getByRole("button", { name: "Update this template" })).toBeVisible();
 
     await search.fill("plate 1");
     await expect(plates).toHaveCount(11);
