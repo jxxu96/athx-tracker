@@ -122,6 +122,12 @@ test("a failed set counts the rep it failed and ticks failed, never dropping tha
   assert.deepEqual(set.required, ["kg", "reps", "failed"]);
 });
 
+test("an ATHX station with a time is a station, never a lift", () => {
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("DB ground to overhead, DB bench press, Sandbag squats and Burpees over bench are MetCon stations."));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("it goes in stations with block metcon, never in lifts, since a lift has no time"));
+  assert.ok(WORKOUT_INSTRUCTIONS.includes("Given as sets and reps with no time, it goes in lifts with its sets as stated"));
+});
+
 test("a burn worked out again after an edit is its own task, answering the burn alone", () => {
   assert.equal(BURN_TASK.name, "burn");
   assert.deepEqual(BURN_TASK.schema.required, ["burn", "assumptions"]);

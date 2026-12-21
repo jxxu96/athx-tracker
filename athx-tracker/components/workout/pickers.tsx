@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/native-select";
 import { athleteOutline } from "@/lib/athlete-outline";
 import { ATHLETES, type DistanceUnit, type Segment } from "@/lib/domain";
-import { EXERCISES } from "@/lib/exercises";
 import { cn } from "@/lib/utils";
 import { OTHER, type Format, type Groups } from "./form-model";
 import { CELL } from "./panel";
@@ -65,7 +64,7 @@ export function ExercisePicker({
   label,
   choice,
   custom,
-  groups = EXERCISES,
+  groups,
   onChoice,
   onCustom,
   children,
@@ -74,7 +73,7 @@ export function ExercisePicker({
   choice: string;
   custom: string;
   /** What the list offers. Other follows it, for anything it lacks. */
-  groups?: Groups;
+  groups: Groups;
   onChoice: (value: string) => void;
   onCustom: (value: string) => void;
   /** What sits at the end of the name's line: its unit, or its X. */

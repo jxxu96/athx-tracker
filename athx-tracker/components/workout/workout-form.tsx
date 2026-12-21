@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, Sparkles, X } from "lucide-react";
 import { WorkoutDictation } from "@/components/workout/workout-dictation";
-import { DEFAULT_SETS, defaultReps } from "@/lib/exercises";
+import { DEFAULT_SETS, LIFTS, defaultReps } from "@/lib/exercises";
 import { lastLift, type LastLift } from "@/lib/last-lift";
+import type { AlignedDraft } from "@/lib/lift-stations";
 import { alignWorkoutDraft } from "@/lib/movement-match";
 import { draftBodyweights, workoutDraftSchema, type WorkoutDraft } from "@/lib/workout-draft";
 import {
@@ -50,6 +51,7 @@ import {
 } from "@/lib/domain";
 import {
   SAVED_CATEGORIES,
+  asPrescribed,
   blankEntry,
   blankLift,
   blankLiftSide,
@@ -61,7 +63,9 @@ import {
   entriesFor,
   entriesForBoth,
   exerciseName,
+  fitLift,
   fitPicker,
+  liftChoice,
   listedFor,
   loadable,
   loadBoxOf,
@@ -187,15 +191,12 @@ export function WorkoutForm({
       : editing
       ? editing.segments.map((segment) => {
           const block = segmentBlock(editing, segment);
-          const circuit = METCON.find((station) => station.name === segment.name);
           // Before sessions could mix, every MetCon station was a circuit one.
           const fixed =
-            Boolean(circuit) &&
+            !segment.standalone &&
+            METCON.some((station) => station.name === segment.name) &&
             (editing.category === "MetCon" ||
-              (editing.category === "Mixed" &&
-                block === "metcon" &&
-                circuit?.unit === segment.unit &&
-                circuit?.target === segment.target));
+              (editing.category === "Mixed" && block === "metcon" && asPrescribed(segment)));
           return {
             ...(fixed ? { name: segment.name, custom: "" } : toChoice(segment.name, listedFor(block))),
             unit: segment.unit,
@@ -254,11 +255,11 @@ export function WorkoutForm({
     },
   );
   const [lifts, setLifts] = useState<LiftRow[]>(() => {
-    if (Array.isArray(from?.lifts) && from.lifts.length > 0) return from.lifts as LiftRow[];
+    if (Array.isArray(from?.lifts) && from.lifts.length > 0) return (from.lifts as LiftRow[]).map(fitLift);
     if (!editing || !editSide || editing.lifts.length === 0) return [blankLift()];
     return editing.lifts.map((lift) => ({
       ...blankLift(),
-      ...toChoice(lift.name),
+      ...liftChoice(lift.name),
       [editSide]: {
         kg: loadBoxOf(lift.kg, weightUnit),
         sets: boxOf(lift.sets ?? 1),
@@ -352,8 +353,10 @@ export function WorkoutForm({
       const time = (value: number | null) => value === null || value === 0 ? "" : formatTime(value);
       const load = (value: number | null) => value === null ? "" : displayLoad(value, unit);
       // A matched ATHX station is the circuit's own row, including the standard
-      // load when the description never named one.
-      const asCircuit = (station: WorkoutDraft["stations"][number]) => {
+      // load when the description never named one. One described as a lift is
+      // work of its own, not the circuit's.
+      const asCircuit = (station: AlignedDraft["stations"][number]) => {
+        if (station.fromLift) return false;
         const circuit = METCON.find((item) => item.name === station.name);
         return Boolean(circuit) && station.block === "metcon" && circuit?.unit === station.unit;
       };
@@ -409,7 +412,7 @@ export function WorkoutForm({
       setStations(nextStations);
       setEntries({ hippos: nextEntries("hippos"), gators: nextEntries("gators") });
       setLifts(draft.lifts.length ? draft.lifts.map(lift => ({
-        ...toChoice(lift.name), hippos: nextLiftSide("hippos", lift), gators: nextLiftSide("gators", lift),
+        ...liftChoice(lift.name), hippos: nextLiftSide("hippos", lift), gators: nextLiftSide("gators", lift),
       })) : [blankLift()]);
       setElapsed({
         hippos: columns.includes("hippos") ? time(draft.elapsed.hippos) : "",
@@ -848,6 +851,7 @@ export function WorkoutForm({
         block: station.block,
       };
       if (kg !== null) segment.kg = kg;
+      if (isMixed && !station.fixed && station.block === "metcon" && asPrescribed(segment)) segment.standalone = true;
       return [segment];
     });
   }
@@ -1301,6 +1305,7 @@ export function WorkoutForm({
                 <li key={index} className="space-y-1.5 py-3 first:pt-0 last:pb-0">
                   <ExercisePicker
                     label="Lift"
+                    groups={LIFTS}
                     choice={lift.name}
                     custom={lift.custom}
                     onChoice={(value) => chooseLift(index, value)}

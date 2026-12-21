@@ -75,6 +75,7 @@ export const workoutSchema = z.object({
     // Optional, so stations saved before parts and loads existed still parse.
     block: z.enum(["metcon", "endurance"]).optional(),
     kg: finite.positive().max(1000).optional(),
+    standalone: z.literal(true).optional(),
   }).strict().refine(s => s.completed <= s.target, "Completed volume exceeds target")
     .refine(s => s.completed > 0 || s.seconds === 0, "A station time needs completed work with it")).max(30),
   fatigue: finite.max(50), transition: finite.max(3600), goal: finite.positive().max(86400).nullable(),
