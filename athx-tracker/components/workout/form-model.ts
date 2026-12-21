@@ -2,7 +2,7 @@
  * The Session form's draft: the shapes it edits, the fresh rows it starts
  * from, and the small parsers its boxes go through. No React here.
  */
-import { EXERCISES, STATIONS } from "@/lib/exercises";
+import { EXERCISES, LIFTS, STATIONS } from "@/lib/exercises";
 import { dayToDate } from "@/lib/client";
 import {
   METCON,
@@ -88,6 +88,10 @@ export const SAVED_CATEGORIES = [
 export const circuitStation = (station: Pick<Station, "name" | "fixed">) =>
   station.fixed ? METCON.find((s) => s.name === station.name) : undefined;
 
+/** Whether saved work is just what the circuit asks of one of its stations. */
+export const asPrescribed = (segment: Pick<Segment, "name" | "unit" | "target">) =>
+  METCON.some((s) => s.name === segment.name && s.unit === segment.unit && s.target === segment.target);
+
 /**
  * Whether a station takes a load. A circuit station does when the circuit
  * prescribes one; any other MetCon station may, unless it is counted in
@@ -120,6 +124,7 @@ export const exerciseName = (choice: string, custom: string) =>
 export type Groups = readonly { group: string; items: readonly string[] }[];
 
 const LISTED = new Set(EXERCISES.flatMap((group) => group.items));
+const LIFT_LISTED = new Set(LIFTS.flatMap((group) => group.items));
 const STATION_LISTED = new Set(STATIONS.flatMap((group) => group.items));
 
 /** A MetCon station is one of the ATHX stations; endurance work picks from everything. */
@@ -127,8 +132,20 @@ export const stationGroups = (block: Block): Groups => (block === "metcon" ? STA
 export const listedFor = (block: Block) => (block === "metcon" ? STATION_LISTED : LISTED);
 
 /** Reverse of exerciseName: put a saved name back into the picker. */
-export const toChoice = (name: string, listed: ReadonlySet<string> = LISTED) =>
+export const toChoice = (name: string, listed: ReadonlySet<string>) =>
   listed.has(name) ? { name, custom: "" } : { name: OTHER, custom: name };
+
+/**
+ * A lift's name as the lift list can show it. An ATHX station logged as a
+ * lift, from before they were MetCon stations alone, is typed under Other.
+ */
+export const liftChoice = (name: string) => toChoice(name, LIFT_LISTED);
+
+/** The same for a row in a draft, which may hold a choice the list has lost. */
+export const fitLift = (lift: LiftRow): LiftRow => {
+  const name = exerciseName(lift.name, lift.custom);
+  return name === "" ? lift : { ...lift, ...liftChoice(name) };
+};
 
 /**
  * A station's name as its part's list can show it. One that list lacks, such

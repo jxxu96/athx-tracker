@@ -196,6 +196,44 @@ test("a MetCon with no named stations is the circuit, and a named station is lef
   assert.deepEqual(partial.stations.map((row) => row.name), ["Opening row"]);
 });
 
+test("an ATHX station described as a lift becomes a MetCon station of all its reps", () => {
+  const sets = (kg: number | null, count: number | null, reps: number | null) => ({ kg, sets: count, reps, detail: [] });
+  const next = alignWorkoutDraft({
+    ...base(),
+    lifts: [lift("Deadlift"), { name: "db bench", hippos: sets(20, 3, 10), gators: sets(25, 3, 8) }],
+  });
+  assert.equal(next.category, "Mixed");
+  assert.deepEqual(next.lifts.map((row) => row.name), ["Deadlift"]);
+  assert.deepEqual(next.stations, [{
+    name: "DB bench press", unit: "reps", target: 30, block: "metcon", fromLift: true,
+    hippos: { completed: 30, seconds: null, kg: 20 }, gators: { completed: 24, seconds: null, kg: 25 },
+  }]);
+  const known = { ...next, stations: next.stations.map(({ fromLift, ...row }) => (assert.ok(fromLift), row)) };
+  assert.equal(workoutDraftSchema.safeParse(known).success, true);
+
+  // What was not said stays blank, and unweighted is no load.
+  const burpees = alignWorkoutDraft({ ...base(), lifts: [{ name: "Burpees over bench", hippos: sets(0, 3, null), gators: emptyLift }] });
+  assert.deepEqual(burpees.stations.map((row) => [row.target, row.hippos, row.gators]), [[30, emptyStation, emptyStation]]);
+  // Other shows stations, so it keeps its type and its name.
+  const other = alignWorkoutDraft({ ...base(), category: "Other", customCategory: "Yoga", lifts: [lift("Sandbag squats")] });
+  assert.deepEqual([other.category, other.customCategory, other.lifts.length, other.stations.length], ["Other", "Yoga", 0, 1]);
+});
+
+test("a station described at several weights is a station for each, and a failed set stays a lift", () => {
+  const set = (kg: number, reps: number, failed = false) => ({ kg, reps, failed });
+  const detailed = (...detail: ReturnType<typeof set>[]) => ({ kg: null, sets: null, reps: null, detail });
+  const next = alignWorkoutDraft({
+    ...base(),
+    lifts: [{ name: "DB bench press", hippos: detailed(set(15, 12), set(20, 10), set(15, 8)), gators: detailed(set(25, 10), set(25, 9)) }],
+  });
+  assert.deepEqual(next.stations.map((row) => [row.hippos.kg, row.hippos.completed, row.gators.kg, row.gators.completed]),
+    [[15, 20, 25, 19], [20, 10, null, null]]);
+
+  const failed = settled({ ...base(), lifts: [{ name: "DB bench press", hippos: detailed(set(20, 10), set(25, 8, true)), gators: emptyLift }] });
+  assert.equal(failed.category, "Strength");
+  assert.deepEqual([failed.lifts.length, failed.stations.length], [1, 0]);
+});
+
 test("named workouts match Solidcore and Tennis, and an unknown one is called out", () => {
   const solid = settled({ ...base(), category: "Other", customCategory: "solid core class", lifts: [], stations: [] });
   assert.equal(solid.category, "Solidcore");

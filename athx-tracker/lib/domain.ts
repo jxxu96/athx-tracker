@@ -19,6 +19,13 @@ export type Segment = {
   block?: Block;
   /** The load carried, in kilograms like every other weight. Omitted when unloaded or not recorded. */
   kg?: number;
+  /**
+   * Work of its own that comes to exactly what the circuit asks of its station,
+   * such as three sets of ten on the DB bench. Saved only then, since a station
+   * of a Mixed session that matches the circuit's is otherwise read as one of
+   * its stations when edited, with its target.
+   */
+  standalone?: true;
 };
 /**
  * One set of a lift. failed means the final rep was not completed, and is

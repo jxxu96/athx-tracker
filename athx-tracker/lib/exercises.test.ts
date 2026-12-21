@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EXERCISES, STATIONS, stationUnit } from "./exercises.ts";
+import { EXERCISES, LIFTS, STATIONS, stationUnit } from "./exercises.ts";
 import { METCON } from "./domain.ts";
 
 test("a station is picked from the ATHX stations alone, never the lifts", () => {
@@ -10,8 +10,17 @@ test("a station is picked from the ATHX stations alone, never the lifts", () => 
   assert.ok(stations.includes("Row"));
   const rest = EXERCISES.filter((group) => !STATIONS.includes(group)).flatMap((group) => group.items);
   for (const name of rest) assert.ok(!stations.includes(name), `${name} is not a station`);
-  // The stations stay on the lift list too, so either reads the same in the log.
-  for (const name of stations) assert.ok(EXERCISES.some((group) => group.items.includes(name)), name);
+});
+
+test("a lift is picked from everything but the ATHX stations", () => {
+  const lifts = LIFTS.flatMap((group) => group.items);
+  const stations = STATIONS.flatMap((group) => group.items);
+  for (const name of stations) {
+    assert.ok(!lifts.includes(name), `${name} is not a lift`);
+    // Still known by name, for descriptions and for endurance work.
+    assert.ok(EXERCISES.some((group) => group.items.includes(name)), name);
+  }
+  assert.equal(lifts.length + stations.length, EXERCISES.flatMap((group) => group.items).length);
 });
 
 test("a chosen station starts at its own unit, calories for every row", () => {
