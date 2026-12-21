@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { PASSPHRASE } from "../playwright.config.ts";
+import { chooseType, openDetails } from "./session-form.ts";
 
 // The unlabelled form fields were found by accident, when a selector could not
 // reach them for the same reason a screen reader could not announce them. This
@@ -88,6 +89,25 @@ test.describe("signed in", () => {
             body: JSON.stringify({ id }),
           });
       }, ids);
+    }
+  });
+
+  test("a session's tables are usable without sight in both themes", async ({ page }) => {
+    for (const theme of ["Light", "Dark"]) {
+      await page.getByRole("button", { name: "Setup", exact: true }).click();
+      await page.getByRole("button", { name: theme, exact: true }).click();
+      await page.getByRole("group", { name: "Logging for" }).getByRole("button", { name: "Both" }).click();
+      await page.getByRole("button", { name: "Session", exact: true }).click();
+      await chooseType(page, "MetCon");
+      await audit(page, `${theme} theme, stations`);
+      await chooseType(page, "Strength");
+      await page.getByLabel("Lift", { exact: true }).selectOption("Deadlift");
+      const sets = page.getByRole("button", { name: "Hippos advanced sets" });
+      await sets.click();
+      await expect(sets).toHaveAttribute("aria-expanded", "true");
+      await openDetails(page);
+      await audit(page, `${theme} theme, a lift set by set`);
+      await page.getByRole("button", { name: "Discard draft" }).click();
     }
   });
 

@@ -88,6 +88,12 @@ export const SAVED_CATEGORIES = [
 export const circuitStation = (station: Pick<Station, "name" | "fixed">) =>
   station.fixed ? METCON.find((s) => s.name === station.name) : undefined;
 
+/** What a circuit station's name leaves out. Its weights are in the boxes already. */
+export const circuitNote = (station: Pick<Station, "name" | "fixed">) => {
+  const circuit = circuitStation(station);
+  return circuit?.before ?? circuit?.note ?? circuit?.after?.replace(" / ", "Per ") ?? "";
+};
+
 /**
  * Whether a station takes a load. A circuit station does when the circuit
  * prescribes one; any other MetCon station may, unless it is counted in

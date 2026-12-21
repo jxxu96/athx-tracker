@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PASSPHRASE } from "../playwright.config.ts";
+import { chooseType } from "./session-form.ts";
 
 // The second round of logging and layout changes: lifts that start at real
 // sets and reps and offer last time's, time boxes for a number pad, a missed
@@ -58,7 +59,7 @@ const lifts = (page: Page) => page.locator("section", { has: page.getByRole("hea
 
 async function openStrength(page: Page) {
   await nav(page, "Session");
-  await page.locator("select").filter({ has: page.locator('option[value="Tennis"]') }).selectOption("Strength");
+  await chooseType(page, "Strength");
 }
 
 const workout = (day: string, lift: { name: string; kg: number; sets: number; reps: number }) => ({
@@ -124,6 +125,10 @@ test("a lift offers the athlete's last time at it, and Use copies it", async ({ 
   await expect(lifts(page).getByRole("textbox", { name: "lb", exact: true })).toHaveValue("308.6");
   await expect(lifts(page).getByRole("textbox", { name: "Sets", exact: true })).toHaveValue("2");
   await expect(lifts(page).getByRole("textbox", { name: "Reps", exact: true })).toHaveValue("3");
+  // With a weight in, the offer has done its job; emptied, it is back.
+  await expect(use).toHaveCount(0);
+  await lifts(page).getByRole("textbox", { name: "lb", exact: true }).fill("");
+  await expect(use).toBeVisible();
   // A lift with no history offers nothing.
   await lifts(page).getByLabel("Lift", { exact: true }).selectOption("Split jerk");
   await expect(lifts(page).getByRole("button", { name: /^Use / })).toHaveCount(0);

@@ -78,10 +78,11 @@ export function WorkoutDictation({ active = true, value, onChange, disabled, lis
   return (
     <div className="space-y-2">
       {supported ? (
-        <Button type="button" size="sm" variant="outline" disabled={disabled}
+        <Button type="button" variant="secondary" className="h-11" disabled={disabled}
+          aria-label={listening ? "Stop dictation" : "Dictate workout"}
           aria-pressed={listening} onClick={() => listening ? current.current?.stop() : start()}>
           {listening ? <Square /> : <Mic />}
-          {listening ? "Stop dictation" : "Dictate workout"}
+          {listening ? "Stop" : "Dictate"}
         </Button>
       ) : null}
       {listening ? <p role="status" className="text-xs text-muted-foreground">Listening…</p> : null}

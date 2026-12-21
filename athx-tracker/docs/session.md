@@ -1,13 +1,15 @@
 # Session
 
 - **Session** — log a workout as MetCon, Strength, Endurance, Solidcore, Tennis or
-  Other, with Solidcore and tennis a tap away under Quick start. YTWs is a lift.
+  Other, one tap each. Tapping Solidcore or Tennis also fills in its usual
+  minutes and its name, where you have typed neither. YTWs is a lift.
   Load the seven
   ATHX stations with one tap, then fill in what you completed and each split.
   Elapsed time, station times, lifts and notes are all optional: a session with
   nothing timed is still a session, and reads as a dash rather than as a time of
-  zero. **Athlete** (Hippos, Gators or Both) is the header's switch: Both logs
+  zero. Who it is for (Hippos, Gators or Both) is the header's switch: Both logs
   the session for each of you as a pairs session, and one of you as solo.
+  An entry being edited has its own **Athlete** choice, under Edit.
   Both is the one name for the two of you everywhere, the header, Meal, the
   Sessions box and the log; Pairs and Solo are only a session's race format.
   Other takes a name of its own, which is what the log then calls it.
@@ -16,9 +18,18 @@
   (`newSessionType` in `lib/domain.ts`). Each type shows only what it uses
   (`categoryShape`): Solidcore and tennis are their time and their burn, with
   no stations, and a goal time is asked for only on Endurance, Mixed and
-  Other, work done against the clock. A session saved with stations or a goal
+  Other, work done against the clock. Moving to another type and back brings
+  back the stations you had filled, and leaving Solidcore or Tennis takes back
+  the minutes and name its tap put in, if they are still as it left them
+  (`chooseCategory` in `components/workout/workout-form.tsx`). A session saved with stations or a goal
   before its type lost them keeps them through an edit. **Save session** sticks
   above the bottom bar, as Setup's save bar does.
+  The form runs in the order it is used: the description for AI, one line for
+  the date, time of day and name (**Edit** opens it), the types, the work, then
+  **Totals**. Stations and lifts are tables, a line per athlete under one row of
+  column names, with a rule between them instead of a box around each. Totals
+  holds each athlete's elapsed time and calories burned, the goal time where the
+  type has one, and the notes, behind **Add note** until there are some.
   Every session takes the calories each athlete burned, typed from a watch or a
   machine or filled by AI (below); a figure there is the session's burn, and
   left empty it is estimated.
@@ -36,22 +47,23 @@
   counts once anything is typed into it; logging one athlete, a lift chosen
   and left at its defaults with no weight saves as it shows, but logging
   both, defaults alone do not, since the other one may not have done it
-  (`liftLogged` in `components/workout/workout-form.tsx`). Under the
-  lift's name, each athlete's column shows their last time at it, such as
+  (`liftLogged` in `components/workout/workout-form.tsx`). Until an
+  athlete's weight is filled, their line shows their last time at the lift, such as
   "Last 225 lb 3×3 · Wed 4 Nov", from the newest session on or before the
   session's day (`lastLift` in `lib/last-lift.ts`, names matched the way a
   described workout's are), and **Use** copies those sets into the row, a
   breakdown of differing sets included. The entry being edited is not its own
   last time, and only sessions the phone holds are searched.
-  A lift is one weight for every set, or, under **Advanced**, a row for each set
-  with its own weight and reps. Advanced opens a row per set from sets and reps
+  A lift is one weight for every set, or, under **Advanced**, the arrow at the
+  end of an athlete's line, a row for each set with its own weight, reps and
+  failed box. Advanced opens a row per set from sets and reps
   you typed, but over the form's defaults it opens one set at your weight with
   the reps empty, and **+ Set** adds the rest; closing it untouched gives the
   defaults back. An empty box in a set reads as 0 too, and a set left wholly
   blank is left out.
   Sets that differ are listed one by one in the
   log, every rep counts towards the burn, and Progress takes the heaviest.
-  **Mixed** puts lifts, MetCon and endurance in one session: **Complete ATHX
+  **Mixed** puts lifts, MetCon and endurance in one session: **+ ATHX
   circuit** adds all seven stations, **+ Station** one at a time, and
   **+ Endurance** a run or erg, alongside lifts. A station is picked from the
   ATHX stations alone, not the lifts, with Other… for anything unlisted, and
@@ -66,7 +78,7 @@
   so saving untouched records it; a station you never reached does not record
   the weight left in its box. Editing an entry shows exactly what was saved,
   blank included. A MetCon you did not finish is logged as what you completed at
-  each station, and "stopped at the time cap" records the cap; the log then
+  each station, and **Hit time cap** records the cap; the log then
   reads e.g. "5/7 movements · 82% of the work · time cap hit". The form's
   weight boxes follow the lb/kg switch at the top of the screen. Time boxes,
   elapsed, station and goal times and Setup's MetCon X goal, open the number

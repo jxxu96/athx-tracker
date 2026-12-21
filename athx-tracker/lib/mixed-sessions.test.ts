@@ -9,7 +9,6 @@ import {
   estimateBurn,
   formatWeight,
   metconCompletion,
-  metconLoadText,
   parseLoad,
   reunitLoad,
   segmentBlock,
@@ -107,16 +106,6 @@ test("MetCon stations take an optional load, in kilograms", () => {
   assert.ok(workoutSchema.safeParse(workout({ segments: [station()] })).success, "optional");
   assert.ok(!workoutSchema.safeParse(workout({ segments: [station({ kg: 0 })] })).success, "zero is not a load");
   assert.ok(!workoutSchema.safeParse(workout({ segments: [station({ kg: 2000 })] })).success);
-});
-
-test("the circuit's prescribed loads follow the unit you read weights in", () => {
-  const bench = METCON.find((s) => s.name === "DB bench press")!;
-  assert.equal(metconLoadText(bench, "kg"), "Hippos 7.5 kg · Gators 15 kg / DB");
-  assert.equal(metconLoadText(bench, "lb"), "Hippos 16.5 lb · Gators 33.1 lb / DB");
-  const carry = METCON.find((s) => s.name === "Sandbag carry")!;
-  assert.equal(metconLoadText(carry, "kg"), "30 m each · Hippos 20 kg · Gators 30 kg");
-  const row = METCON.find((s) => s.name === "Opening row")!;
-  assert.equal(metconLoadText(row, "lb"), "Shared calories");
 });
 
 // kg / lb --------------------------------------------------------------------

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PASSPHRASE } from "../playwright.config.ts";
+import { openDetails } from "./session-form.ts";
 
 // A phone in a gym loses signal mid-save. What must not happen is losing the
 // entry, or quietly writing it twice when you try again.
@@ -80,6 +81,7 @@ for (const timezoneId of ["Pacific/Kiritimati", "Pacific/Niue"]) {
         }).format(new Date()),
       );
       await page.getByRole("button", { name: "Session", exact: true }).click();
+      await openDetails(page);
       await expect(
         page.getByRole("group", { name: "Date" }).getByRole("button", { name: "Today", exact: true }),
       ).toHaveAttribute("aria-pressed", "true");

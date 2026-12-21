@@ -320,13 +320,6 @@ export const METCON: {
   { name: "Closing row", target: 40, unit: "cal", note: "Shared calories" },
 ];
 
-/** The line under a circuit station, in the unit you read weights in. */
-export function metconLoadText(station: (typeof METCON)[number], unit: WeightUnit) {
-  if (!station.kg) return station.note ?? "";
-  const loads = `Hippos ${formatWeight(station.kg.hippos, unit)} · Gators ${formatWeight(station.kg.gators, unit)}${station.after ?? ""}`;
-  return station.before ? `${station.before} · ${loads}` : loads;
-}
-
 /**
  * How many entries the app opens with. Two people logging meals and sessions
  * daily reach thousands before the event, and sending all of them to a phone on
