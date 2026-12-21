@@ -165,6 +165,25 @@ test("a tap on the wrong type does not cost the stations you filled", async ({ p
   await expect(page.getByLabel("Done (cal)").first()).toHaveValue("40");
 });
 
+test("stations set aside come back in the unit chosen meanwhile", async ({ page }) => {
+  await athlete(page, "Gators").click();
+  await openSession(page);
+  const unitSwitch = page.getByRole("group", { name: "Weight unit" });
+  await unitSwitch.getByRole("button", { name: "lb" }).click();
+  await chooseType(page, "MetCon");
+  await page.getByLabel("Done (cal)").first().fill("40");
+  await page.getByLabel("Gators DB bench press load").fill("45");
+  // Left at the standard, which each unit's rack rounds in its own way.
+  const standard = page.getByLabel("Gators DB ground to overhead load");
+  await expect(standard).toHaveValue("35");
+  await chooseType(page, "Strength");
+  await unitSwitch.getByRole("button", { name: "kg" }).click();
+  await chooseType(page, "MetCon");
+  await expect(page.getByLabel("Done (cal)").first()).toHaveValue("40");
+  await expect(page.getByLabel("Gators DB bench press load")).toHaveValue("20.4");
+  await expect(standard).toHaveValue("15");
+});
+
 test("the details line says when and what, and a note is a tap away", async ({ page }) => {
   await athlete(page, "Gators").click();
   await openSession(page);

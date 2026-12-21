@@ -469,10 +469,16 @@ export function WorkoutForm({
    * A standard weight still sitting in its box is offered again on the new
    * unit's rack (35 lb becomes 15 kg, not 15.9); anything else converts.
    */
-  function reunitEntry(entry: Entry, index: number, side: Side, next: WeightUnit): Entry {
-    const kg = entry.prefilled ? circuitStation(stations[index] ?? { name: "" })?.kg?.[side] : undefined;
-    if (kg) return { ...entry, load: standardLoad(kg, next) };
-    return { ...entry, load: reunitLoad(entry.load, unit, next, entry.savedKg) };
+  function reunitEntries(
+    of: Record<Side, Entry[]>, on: Station[], from: WeightUnit, next: WeightUnit,
+  ): Record<Side, Entry[]> {
+    if (from === next) return of;
+    const reunit = (side: Side) => of[side].map((entry, index) => {
+      const kg = entry.prefilled ? circuitStation(on[index] ?? { name: "" })?.kg?.[side] : undefined;
+      const load = kg ? standardLoad(kg, next) : reunitLoad(entry.load, from, next, entry.savedKg);
+      return { ...entry, load };
+    });
+    return { hippos: reunit("hippos"), gators: reunit("gators") };
   }
 
   /** A side's weights, including each advanced set, in the unit being switched to. */
@@ -497,10 +503,7 @@ export function WorkoutForm({
         gators: reunitSide(lift.gators, next),
       })),
     );
-    setEntries((current) => ({
-      hippos: current.hippos.map((e, i) => reunitEntry(e, i, "hippos", next)),
-      gators: current.gators.map((e, i) => reunitEntry(e, i, "gators", next)),
-    }));
+    setEntries((current) => reunitEntries(current, stations, unit, next));
     setUnit(next);
   }
   // During render rather than in an effect, so no frame shows a box in one
@@ -510,17 +513,17 @@ export function WorkoutForm({
   /**
    * Changing the category reshapes the session, so its stations change too.
    * The ones it had come back with it: the types are a tap each, and a tap on
-   * the wrong one must not cost what was typed or what AI filled.
+   * the wrong one must not cost what was typed or what AI filled. Their
+   * weights come back in the unit showing now.
    */
   function changeCategory(next: Workout["category"]) {
     if (next === category) return;
     setAside.current[category] = { unit, stations, entries };
     const kept = setAside.current[next];
-    const back = kept?.unit === unit ? kept : null;
-    const fresh = back?.stations ?? stationsFor(next);
+    const fresh = kept?.stations ?? stationsFor(next);
     setCategory(next);
     setStations(fresh);
-    setEntries(back?.entries ?? entriesForBoth(fresh, unit));
+    setEntries(kept ? reunitEntries(kept.entries, kept.stations, kept.unit, unit) : entriesForBoth(fresh, unit));
   }
 
   /**
