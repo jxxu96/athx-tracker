@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Plus, Sparkles, X } from "lucide-react";
-import { DayButtons, Field } from "@/components/form-controls";
 import { WorkoutDictation } from "@/components/workout/workout-dictation";
-import { DEFAULT_SETS, LIFTS, defaultReps, stationUnit } from "@/lib/exercises";
+import { DEFAULT_SETS, LIFTS, defaultReps } from "@/lib/exercises";
 import { lastLift, type LastLift } from "@/lib/last-lift";
 import type { AlignedDraft } from "@/lib/lift-stations";
 import { alignWorkoutDraft } from "@/lib/movement-match";
@@ -15,9 +14,6 @@ import {
 import { toast } from "sonner";
 import type { BodyweightHistory } from "@/lib/bodyweight";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { athleteOutline, type AthleteOutline } from "@/lib/athlete-outline";
 import { useCommandShortcut, useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
@@ -40,11 +36,9 @@ import {
   sessionSeconds,
   formatTime,
   parseTime,
-  typedClock,
   displayLoad,
   liftTop,
   isDistanceUnit,
-  metconLoadText,
   parseLoad,
   reunitLoad,
   segmentBlock,
@@ -56,9 +50,7 @@ import {
   type Workout,
 } from "@/lib/domain";
 import {
-  CATEGORIES,
   SAVED_CATEGORIES,
-  UNITS,
   asPrescribed,
   blankEntry,
   blankLift,
@@ -82,7 +74,6 @@ import {
   seconds,
   seedCount,
   sideOf,
-  stationGroups,
   stationsFor,
   toChoice,
   type Entry,
@@ -94,8 +85,13 @@ import {
   type Station,
 } from "./form-model";
 import { LiftSets } from "./lift-sets";
-import { Column, Panel } from "./panel";
-import { DistanceUnits, ExercisePicker, FormatButtons } from "./pickers";
+import { AthleteName, Panel } from "./panel";
+import { ExercisePicker } from "./pickers";
+import { SessionDetails } from "./session-details";
+import { StationList } from "./station-list";
+import { Totals } from "./totals";
+
+const NOTHING_PUT = { title: "", hippos: "", gators: "" };
 
 export function WorkoutForm({
   today,
@@ -407,6 +403,8 @@ export function WorkoutForm({
       };
       // The Endurance panel labels its boxes as a run. Other endurance activities
       // use Mixed so their names and units remain visible and editable.
+      setAside.current = {};
+      presetPut.current = NOTHING_PUT;
       setCategory(draft.category === "Endurance" && draft.stations.some(s => s.name !== "Run" || !isDistanceUnit(s.unit))
         ? "Mixed" : draft.category);
       setTitle(draft.title);
@@ -442,6 +440,13 @@ export function WorkoutForm({
       draftRequest.current = null;
     }
   }
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  // Each type's stations as they were when another type was tapped.
+  const setAside = useRef<Partial<Record<Workout["category"], {
+    unit: WeightUnit; stations: Station[]; entries: Record<Side, Entry[]>;
+  }>>>({});
+  // What tapping Solidcore or Tennis typed into the name and the time boxes.
+  const presetPut = useRef(NOTHING_PUT);
   const elapsedRefs = useRef<Record<Side, HTMLInputElement | null>>({
     hippos: null,
     gators: null,
@@ -464,10 +469,16 @@ export function WorkoutForm({
    * A standard weight still sitting in its box is offered again on the new
    * unit's rack (35 lb becomes 15 kg, not 15.9); anything else converts.
    */
-  function reunitEntry(entry: Entry, index: number, side: Side, next: WeightUnit): Entry {
-    const kg = entry.prefilled ? circuitStation(stations[index] ?? { name: "" })?.kg?.[side] : undefined;
-    if (kg) return { ...entry, load: standardLoad(kg, next) };
-    return { ...entry, load: reunitLoad(entry.load, unit, next, entry.savedKg) };
+  function reunitEntries(
+    of: Record<Side, Entry[]>, on: Station[], from: WeightUnit, next: WeightUnit,
+  ): Record<Side, Entry[]> {
+    if (from === next) return of;
+    const reunit = (side: Side) => of[side].map((entry, index) => {
+      const kg = entry.prefilled ? circuitStation(on[index] ?? { name: "" })?.kg?.[side] : undefined;
+      const load = kg ? standardLoad(kg, next) : reunitLoad(entry.load, from, next, entry.savedKg);
+      return { ...entry, load };
+    });
+    return { hippos: reunit("hippos"), gators: reunit("gators") };
   }
 
   /** A side's weights, including each advanced set, in the unit being switched to. */
@@ -492,33 +503,53 @@ export function WorkoutForm({
         gators: reunitSide(lift.gators, next),
       })),
     );
-    setEntries((current) => ({
-      hippos: current.hippos.map((e, i) => reunitEntry(e, i, "hippos", next)),
-      gators: current.gators.map((e, i) => reunitEntry(e, i, "gators", next)),
-    }));
+    setEntries((current) => reunitEntries(current, stations, unit, next));
     setUnit(next);
   }
   // During render rather than in an effect, so no frame shows a box in one
   // unit under a label in the other.
   if (unit !== weightUnit) changeUnit(weightUnit);
 
-  /** Changing the category reshapes the session, so rebuild its stations. */
+  /**
+   * Changing the category reshapes the session, so its stations change too.
+   * The ones it had come back with it: the types are a tap each, and a tap on
+   * the wrong one must not cost what was typed or what AI filled. Their
+   * weights come back in the unit showing now.
+   */
   function changeCategory(next: Workout["category"]) {
+    if (next === category) return;
+    setAside.current[category] = { unit, stations, entries };
+    const kept = setAside.current[next];
+    const fresh = kept?.stations ?? stationsFor(next);
     setCategory(next);
-    const fresh = stationsFor(next);
     setStations(fresh);
-    setEntries(entriesForBoth(fresh, unit));
+    setEntries(kept ? reunitEntries(kept.entries, kept.stations, kept.unit, unit) : entriesForBoth(fresh, unit));
   }
 
-  /** Sets the shape and a usual duration; everything stays editable after. */
-  function applyPreset(preset: (typeof PRESETS)[number]) {
-    changeCategory(preset.category);
-    setElapsed((current) => {
-      const next = { ...current };
-      for (const side of columns) next[side] = presetElapsed(current[side], preset);
-      return next;
-    });
-    setTitle((current) => presetTitle(current, preset));
+  /**
+   * Solidcore and tennis bring a name and a usual duration as well as their
+   * shape; everything stays editable after. Another type takes back whatever
+   * of theirs is still as the tap left it, so a strength session reached by
+   * way of Tennis is not saved as an hour called Tennis.
+   */
+  function chooseCategory(next: Workout["category"]) {
+    const preset = PRESETS.find((item) => item.category === next);
+    if (!preset && next === category) return;
+    changeCategory(next);
+    const put = { ...presetPut.current };
+    const swap = (key: keyof typeof put, current: string, filled: (current: string) => string) => {
+      const value = preset ? filled(current) : current === put[key] ? "" : current;
+      if (!preset) put[key] = "";
+      else if (value !== current) put[key] = value;
+      return value;
+    };
+    setTitle(swap("title", title, (current) => presetTitle(current, preset!)));
+    const times = { ...elapsed };
+    for (const side of ["hippos", "gators"] as const)
+      if (!preset || columns.includes(side))
+        times[side] = swap(side, elapsed[side], (current) => presetElapsed(current, preset!));
+    setElapsed(times);
+    presetPut.current = put;
   }
 
   function setEntry(side: Side, index: number, patch: Partial<Entry>) {
@@ -944,6 +975,8 @@ export function WorkoutForm({
    */
   function relocate(from: Side, to: Side) {
     if (from === to) return;
+    setAside.current = {};
+    presetPut.current = NOTHING_PUT;
     setElapsed((current) => ({ hippos: "", gators: "", [to]: current[from] }));
     setKcal((current) => ({ hippos: "", gators: "", [to]: current[from] }));
     setAiBurn((current) => ({ hippos: null, gators: null, [to]: current[from] }));
@@ -1019,9 +1052,14 @@ export function WorkoutForm({
     setInvalidSide(null);
     const active = columns.filter(used);
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return setError("Pick a valid date.");
-    if (time !== "" && !isClockTime(time))
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      setDetailsOpen(true);
+      return setError("Pick a valid date.");
+    }
+    if (time !== "" && !isClockTime(time)) {
+      setDetailsOpen(true);
       return setError("Write the time of day as HH:MM, or leave it empty.");
+    }
     if (active.length === 0)
       return setError("Fill in at least one athlete before saving.");
 
@@ -1067,6 +1105,9 @@ export function WorkoutForm({
       finish(true);
       setDraftIds({ hippos: newId(), gators: newId() });
       const fresh = stationsFor(category);
+      setAside.current = {};
+      presetPut.current = NOTHING_PUT;
+      setDetailsOpen(false);
       setTitle("");
       setElapsed({ hippos: "", gators: "" });
       setKcal({ hippos: "", gators: "" });
@@ -1120,41 +1161,39 @@ export function WorkoutForm({
           </Button>
         </div>
       ) : dirty || resumed ? (
-        <div className="flex flex-wrap items-center justify-end gap-2 rounded-2xl border bg-muted/50 p-3">
-          <div className="flex gap-1.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => {
-                finish(false);
-                onStartNew?.();
-              }}
-            >
-              New session
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => {
-                finish(true);
-                onStartNew?.();
-              }}
-            >
-              Discard draft
-            </Button>
-          </div>
+        <div className="mb-0 flex justify-end">
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-11 px-3 text-xs text-muted-foreground"
+            onClick={() => {
+              finish(false);
+              onStartNew?.();
+            }}
+          >
+            New session
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="-mr-3 h-11 px-3 text-xs text-muted-foreground"
+            onClick={() => {
+              finish(true);
+              onStartNew?.();
+            }}
+          >
+            Discard draft
+          </Button>
         </div>
       ) : null}
       <Panel outline={outline} title="Describe your workout">
-        <Field label="Workout description">
-          <Textarea value={description} maxLength={4000} rows={4} disabled={drafting || listening || saving}
-            placeholder="Hippos: deadlift 3 x 5 at 185 lb, back squat 1 x 2 at 135 lb. Gators: deadlift 3 x 5 at 95 lb."
-            onChange={event => setDescription(event.target.value)} />
-        </Field>
-        <div className="flex flex-wrap items-start gap-2">
-          <Button type="button" size="sm" disabled={!canFill}
+        <Textarea aria-label="Workout description" value={description} maxLength={4000} rows={4}
+          disabled={drafting || listening || saving}
+          placeholder="Hippos: deadlift 3 x 5 at 185 lb, back squat 1 x 2 at 135 lb. Gators: deadlift 3 x 5 at 95 lb."
+          className="border-transparent bg-foreground/[0.08] shadow-none dark:bg-foreground/[0.08]"
+          onChange={event => setDescription(event.target.value)} />
+        <div className="flex items-start gap-2">
+          <Button type="button" className="h-11 flex-1" disabled={!canFill}
             onClick={() => void fillWorkout()}>
             <Sparkles /> {drafting ? "Filling workout…" : "Fill workout with AI"}
           </Button>
@@ -1171,463 +1210,180 @@ export function WorkoutForm({
         {draftError ? <p role="alert" className="text-sm text-destructive">{draftError}</p> : null}
       </Panel>
       <fieldset disabled={drafting || listening || saving} className="min-w-0 space-y-4">
-      <section {...athleteOutline(outline)} className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
-        <DayButtons today={today} day={day} onChange={setDay} time={time} onTimeChange={setTime} />
-        <FormatButtons value={format} onChange={chooseFormat} />
-        <Field label="Session">
-          <Input
-            value={title}
-            maxLength={120}
-            placeholder={dateTitle(day)}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-        </Field>
-        <div>
-          <Label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-            Quick start
-          </Label>
-          <div
-            role="group"
-            aria-label="Session presets"
-            className="grid gap-1.5"
-            style={{ gridTemplateColumns: `repeat(${PRESETS.length}, minmax(0, 1fr))` }}
-          >
-            {PRESETS.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                onClick={() => applyPreset(preset)}
-                aria-pressed={category === preset.category}
-                className="rounded-lg border px-2 py-2.5 text-xs font-medium transition-colors aria-pressed:bg-accent aria-pressed:font-semibold"
-              >
-                {preset.label}{" "}
-                <span className="font-normal text-muted-foreground">
-                  {preset.minutes}m
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Type">
-            <NativeSelect
-              value={category}
-              onChange={(event) =>
-                changeCategory(event.target.value as Workout["category"])
-              }
-            >
-              {(category === "YTW" ? SAVED_CATEGORIES : CATEGORIES).map((value) => (
-                <NativeSelectOption key={value} value={value}>
-                  {value}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </Field>
-          {takesGoal ? (
-            <Field label="Goal time">
-              <Input
-                value={goal}
-                inputMode="numeric"
-                placeholder="mm:ss"
-                onChange={(event) => setGoal(typedClock(event.target.value))}
-              />
-            </Field>
-          ) : null}
-        </div>
-        {category === "Other" ? (
-          <Field label="What was it?">
-            <Input
-              value={customCategory}
-              maxLength={60}
-              placeholder="Hiking, yoga, climbing…"
-              onChange={(event) => setCustomCategory(event.target.value)}
-            />
-          </Field>
-        ) : null}
-      </section>
-
-      <Panel outline={outline} title="Elapsed time">
-        <div className={`grid gap-2.5 ${columns.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-          {columns.map((side) => (
-            <Column key={side} side={side}>
-              <Input
-                ref={(element) => {
-                  elapsedRefs.current[side] = element;
-                }}
-                value={elapsed[side]}
-                // The number pad has no colon, so the box puts it in: 2530 is 25:30.
-                inputMode="numeric"
-                placeholder="mm:ss"
-                aria-invalid={invalidSide === side}
-                aria-label={`${ATHLETES[side].name} elapsed time`}
-                onChange={(event) =>
-                  setElapsed((current) => ({
-                    ...current,
-                    [side]: typedClock(event.target.value),
-                  }))
-                }
-              />
-            </Column>
-          ))}
-        </div>
-      </Panel>
-
-      {/* Typed from a watch or a machine, or filled by AI. Left empty, the burn is estimated. */}
-      <Panel outline={outline} title="Calories burned">
-        <div className={`grid gap-2.5 ${columns.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-          {columns.map((side) => (
-            <Column key={side} side={side}>
-              <Input
-                value={kcal[side]}
-                inputMode="numeric"
-                placeholder="kcal"
-                aria-label={`${ATHLETES[side].name} calories burned`}
-                onChange={(event) => {
-                  setKcal((current) => ({ ...current, [side]: event.target.value }));
-                  // Typed over, the figure is yours: never worked out again.
-                  setAiBurn((current) => ({ ...current, [side]: null }));
-                }}
-              />
-            </Column>
-          ))}
-        </div>
-      </Panel>
+      <SessionDetails
+        outline={outline}
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+        today={today}
+        day={day}
+        onDay={setDay}
+        time={time}
+        onTime={setTime}
+        title={title}
+        onTitle={setTitle}
+        category={category}
+        onCategory={chooseCategory}
+        customCategory={customCategory}
+        onCustomCategory={setCustomCategory}
+        format={editing ? format : undefined}
+        onFormat={chooseFormat}
+      />
 
       {usesStations ? (
         <Panel
           outline={outline}
           title={isRun ? "Run" : isMixed ? "MetCon and endurance" : "Stations"}
-          action={
-            isMixed ? (
-              <div className="flex flex-wrap gap-1.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => addStations(metconStations())}
-                >
-                  Complete ATHX circuit
-                </Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => addStation("metcon")}>
-                  <Plus /> Station
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => addStation("endurance")}
-                >
-                  <Plus /> Endurance
-                </Button>
-              </div>
-            ) : usesCustomStations ? (
-              <Button type="button" variant="outline" size="sm" onClick={() => addStation()}>
+        >
+          <StationList
+            stations={stations}
+            entries={entries}
+            columns={columns}
+            category={category}
+            unit={unit}
+            measured={measured}
+            onStation={setStation}
+            onEntry={setEntry}
+            onDistanceUnit={changeDistanceUnit}
+            onRemove={removeStation}
+          />
+          {usesCustomStations ? (
+            <div className="flex flex-wrap gap-1.5">
+              <Button type="button" variant="secondary" className="h-11" onClick={() => addStation()}>
                 <Plus /> Station
               </Button>
-            ) : null
-          }
-        >
-          {stations.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              No stations yet.
-            </p>
-          ) : (
-            <ul className="space-y-3">
-              {stations.map((station, index) => (
-                <li key={index} className="rounded-xl border bg-background p-3">
-                  {station.fixed ? (
-                    <div className="mb-2.5 flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-medium">
-                          {index + 1}. {station.name}
-                        </p>
-                        {/* The circuit's reps are fixed and known, so only its loads and notes are shown. */}
-                        {(() => {
-                          const circuit = circuitStation(station);
-                          const text = circuit ? metconLoadText(circuit, unit) : "";
-                          return text ? (
-                            <p className="text-[11px] text-muted-foreground">{text}</p>
-                          ) : null;
-                        })()}
-                      </div>
-                      {isMixed ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Remove station ${index + 1}`}
-                          onClick={() => removeStation(index)}
-                        >
-                          <X />
-                        </Button>
-                      ) : null}
-                    </div>
-                  ) : isRun ? (
-                    <div className="mb-2.5 flex items-center justify-between gap-2">
-                      <p className="text-sm font-medium">Distance and time</p>
-                      <DistanceUnits
-                        unit={station.unit}
-                        onChange={(next) => changeDistanceUnit(index, next)}
-                      />
-                    </div>
-                  ) : (
-                    <div className="mb-2.5 space-y-2">
-                      <ExercisePicker
-                        label="Station"
-                        choice={station.name}
-                        custom={station.custom}
-                        groups={stationGroups(station.block)}
-                        // A MetCon station starts at the chosen station's unit,
-                        // calories for a row. Endurance work keeps its own.
-                        onChoice={(value) =>
-                          setStation(
-                            index,
-                            station.block === "metcon"
-                              ? { name: value, unit: stationUnit(value) }
-                              : { name: value },
-                          )
-                        }
-                        onCustom={(value) => setStation(index, { custom: value })}
-                      />
-                      <div className="flex items-end gap-2">
-                        {isMixed ? (
-                          <Field label="Part" className="w-28">
-                            <NativeSelect
-                              size="sm"
-                              value={station.block}
-                              onChange={(event) => {
-                                const block = event.target.value as Block;
-                                // The name goes with it, onto the new part's list.
-                                const { name, custom } = fitPicker({ ...station, block });
-                                if (block === "endurance" && !isDistanceUnit(station.unit)) {
-                                  setStation(index, { block, name, custom, unit: "m" });
-                                  return;
-                                }
-                                if (block === "metcon" && isDistanceUnit(station.unit) && station.unit !== "m")
-                                  changeDistanceUnit(index, "m");
-                                setStation(index, { block, name, custom });
-                              }}
-                            >
-                              <NativeSelectOption value="metcon">MetCon</NativeSelectOption>
-                              <NativeSelectOption value="endurance">Endurance</NativeSelectOption>
-                            </NativeSelect>
-                          </Field>
-                        ) : null}
-                        {measured(station) ? (
-                          <div className="flex-1">
-                            <Label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                              Distance
-                            </Label>
-                            <DistanceUnits
-                              unit={station.unit}
-                              onChange={(next) => changeDistanceUnit(index, next)}
-                            />
-                          </div>
-                        ) : (
-                        <Field label="Unit" className="flex-1">
-                          <NativeSelect
-                            size="sm"
-                            value={station.unit}
-                            onChange={(event) =>
-                              setStation(index, {
-                                unit: event.target.value as Segment["unit"],
-                              })
-                            }
-                          >
-                            {UNITS.map((unit) => (
-                              <NativeSelectOption key={unit} value={unit}>
-                                {unit}
-                              </NativeSelectOption>
-                            ))}
-                          </NativeSelect>
-                        </Field>
-                        )}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Remove station ${index + 1}`}
-                          onClick={() => removeStation(index)}
-                        >
-                          <X />
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className={`grid gap-2.5 ${columns.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-                    {columns.map((side) => (
-                      <Column key={side} side={side}>
-                        <Field
-                          label={
-                            isRun
-                              ? `Distance (${station.unit})`
-                              : measured(station)
-                                ? `Covered (${station.unit})`
-                                : `Done (${station.unit})`
-                          }
-                        >
-                          <Input
-                            value={entries[side][index]?.completed ?? ""}
-                            inputMode="decimal"
-                            className="h-8"
-                            onChange={(event) =>
-                              setEntry(side, index, {
-                                completed: event.target.value,
-                              })
-                            }
-                          />
-                        </Field>
-                        <Field label="Time" hint="mm:ss">
-                          <Input
-                            value={entries[side][index]?.time ?? ""}
-                            inputMode="numeric"
-                            placeholder="mm:ss"
-                            className="h-8"
-                            onChange={(event) =>
-                              setEntry(side, index, { time: typedClock(event.target.value) })
-                            }
-                          />
-                        </Field>
-                        {loadable(category, station) ? (
-                          <Field label={`Load (${unit})`}>
-                            <Input
-                              value={entries[side][index]?.load ?? ""}
-                              inputMode="decimal"
-                              className="h-8"
-                              aria-label={`${ATHLETES[side].name} ${exerciseName(station.name, station.custom) || `station ${index + 1}`} load`}
-                              placeholder={(() => {
-                                const kg = circuitStation(station)?.kg?.[side];
-                                return kg ? displayLoad(kg, unit) : "";
-                              })()}
-                              onChange={(event) =>
-                                setEntry(side, index, {
-                                  load: event.target.value,
-                                  prefilled: false,
-                                })
-                              }
-                            />
-                          </Field>
-                        ) : null}
-                      </Column>
-                    ))}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+              {isMixed ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="h-11"
+                    aria-label="Add endurance"
+                    onClick={() => addStation("endurance")}
+                  >
+                    <Plus /> Endurance
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="h-11"
+                    aria-label="Complete ATHX circuit"
+                    onClick={() => addStations(metconStations())}
+                  >
+                    <Plus /> ATHX circuit
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
           {hasMetcon ? (
-            <div className={`grid gap-2.5 ${columns.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-              {columns.map((side) => (
-                <label
-                  key={side}
-                  className="flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs"
-                  style={{ borderColor: `${ATHLETES[side].color}44` }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={capHit[side]}
-                    onChange={(event) =>
-                      setCapHit((current) => ({ ...current, [side]: event.target.checked }))
-                    }
-                  />
-                  {ATHLETES[side].name}: stopped at the time cap
-                </label>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-x-4 border-t border-border pt-1.5 text-[13px]">
+              <span className="text-muted-foreground">Hit time cap</span>
+              <div className="flex gap-4">
+                {columns.map((side) => (
+                  <label key={side} className="flex min-h-11 items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-primary"
+                      aria-label={`${ATHLETES[side].name}: stopped at the time cap`}
+                      checked={capHit[side]}
+                      onChange={(event) =>
+                        setCapHit((current) => ({ ...current, [side]: event.target.checked }))
+                      }
+                    />
+                    <AthleteName side={side} />
+                  </label>
+                ))}
+              </div>
             </div>
           ) : null}
         </Panel>
       ) : null}
 
       {usesLifts ? (
-        <Panel
-          outline={outline}
-          title="Lifts"
-          action={
-            <Button type="button" variant="outline" size="sm" onClick={addLift}>
-              <Plus /> Lift
-            </Button>
-          }
-        >
-          <ul className="space-y-3">
-            {lifts.map((lift, index) => (
-              <li key={index} className="rounded-xl border bg-background p-3">
-                <div className="mb-2.5 flex items-end gap-2">
-                  <div className="flex-1">
-                    <ExercisePicker
-                      label="Lift"
-                      groups={LIFTS}
-                      choice={lift.name}
-                      custom={lift.custom}
-                      onChoice={(value) => chooseLift(index, value)}
-                      onCustom={(value) =>
-                        setLifts((current) =>
-                          current.map((row, i) =>
-                            i === index ? { ...row, custom: value } : row,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                  {lifts.length > 1 ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Remove lift ${index + 1}`}
-                      onClick={() =>
-                        setLifts((current) => current.filter((_, i) => i !== index))
-                      }
-                    >
-                      <X />
-                    </Button>
-                  ) : null}
-                </div>
-                <div className={`grid gap-2.5 ${columns.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-                  {columns.map((side) => {
-                    const name = exerciseName(lift.name, lift.custom);
+        <Panel outline={outline} title="Lifts">
+          <ul className="divide-y divide-border">
+            {lifts.map((lift, index) => {
+              const name = exerciseName(lift.name, lift.custom);
+              return (
+                <li key={index} className="space-y-1.5 py-3 first:pt-0 last:pb-0">
+                  <ExercisePicker
+                    label="Lift"
+                    groups={LIFTS}
+                    choice={lift.name}
+                    custom={lift.custom}
+                    onChoice={(value) => chooseLift(index, value)}
+                    onCustom={(value) =>
+                      setLifts((current) =>
+                        current.map((row, i) =>
+                          i === index ? { ...row, custom: value } : row,
+                        ),
+                      )
+                    }
+                  >
+                    {lifts.length > 1 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="-mr-2 size-11 shrink-0 text-muted-foreground"
+                        aria-label={`Remove lift ${index + 1}`}
+                        onClick={() =>
+                          setLifts((current) => current.filter((_, i) => i !== index))
+                        }
+                      >
+                        <X />
+                      </Button>
+                    ) : null}
+                  </ExercisePicker>
+                  {columns.map((side, column) => {
                     const last = lastLift(workouts, side, name, { onOrBefore: day, exclude: editing?.id });
                     return (
-                    <LiftSets
-                      key={side}
-                      side={side}
-                      entry={lift[side]}
-                      unit={unit}
-                      liftName={name}
-                      last={last}
-                      lastDay={last ? formatDay(last.day, today) : ""}
-                      onUseLast={() => last && copyLast(index, side, last)}
-                      onToggle={() => toggleAdvanced(index, side)}
-                      onSimple={(patch) => setLift(index, side, patch)}
-                      onSet={(setIndex, patch) => setDetail(index, side, setIndex, patch)}
-                      onAdd={() => addSet(index, side)}
-                      onRemove={(setIndex) => removeSet(index, side, setIndex)}
-                    />
+                      <LiftSets
+                        key={side}
+                        side={side}
+                        entry={lift[side]}
+                        unit={unit}
+                        liftName={name}
+                        heads={column === 0 || lift[columns[column - 1]].advanced}
+                        last={last}
+                        lastDay={last ? formatDay(last.day, today) : ""}
+                        onUseLast={() => last && copyLast(index, side, last)}
+                        onToggle={() => toggleAdvanced(index, side)}
+                        onSimple={(patch) => setLift(index, side, patch)}
+                        onSet={(setIndex, patch) => setDetail(index, side, setIndex, patch)}
+                        onAdd={() => addSet(index, side)}
+                        onRemove={(setIndex) => removeSet(index, side, setIndex)}
+                      />
                     );
                   })}
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
           {/* Mid-workout, the last lift is where you are, not the top of the list. */}
-          <Button type="button" variant="outline" size="sm" onClick={addLift}>
+          <Button type="button" variant="secondary" className="h-11" onClick={addLift}>
             <Plus /> Lift
           </Button>
         </Panel>
       ) : null}
 
-
-      <section {...athleteOutline(outline)} className="rounded-2xl border bg-card p-4 sm:p-5">
-        <Field label="Notes">
-          <Textarea
-            value={notes}
-            maxLength={2000}
-            rows={3}
-            placeholder="How it felt, what to change next time"
-            onChange={(event) => setNotes(event.target.value)}
-          />
-        </Field>
-      </section>
+      <Totals
+        outline={outline}
+        columns={columns}
+        elapsed={elapsed}
+        elapsedRefs={elapsedRefs}
+        invalidSide={invalidSide}
+        onElapsed={(side, value) => setElapsed((current) => ({ ...current, [side]: value }))}
+        kcal={kcal}
+        onKcal={(side, value) => {
+          setKcal((current) => ({ ...current, [side]: value }));
+          // Typed over, the figure is yours: never worked out again.
+          setAiBurn((current) => ({ ...current, [side]: null }));
+        }}
+        goal={takesGoal ? goal : null}
+        onGoal={setGoal}
+        notes={notes}
+        onNotes={setNotes}
+      />
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">

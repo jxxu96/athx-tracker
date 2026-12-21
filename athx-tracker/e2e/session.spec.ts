@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { DEFAULT_SETTINGS, METCON, formatTime, projectWorkout, type Workout } from "../lib/domain.ts";
 import { STATIONS } from "../lib/exercises.ts";
 import { PASSPHRASE } from "../playwright.config.ts";
+import { chooseType, expectType, openDetails } from "./session-form.ts";
 import { openSetup } from "./theme.ts";
 
 // These cover the paths that have actually broken. Every bug that reached the
@@ -21,7 +22,7 @@ async function signIn(page: Page) {
 
 const openSession = async (page: Page) => {
   await page.getByRole("button", { name: "Session", exact: true }).click();
-  await expect(page.getByRole("group", { name: "Session presets" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Type", exact: true })).toBeVisible();
 };
 
 /**
@@ -36,9 +37,6 @@ const openLog = async (page: Page) => {
     page.locator("select").filter({ has: page.locator('option[value="workout"]') }),
   ).toHaveCount(1);
 };
-
-const typeSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator('option[value="Tennis"]') });
 
 const elapsed = (page: Page) => page.getByLabel(/elapsed time$/);
 
@@ -91,7 +89,7 @@ test.beforeEach(async ({ page }) => {
 test("no category asks for a station it gives you no way to add", async ({ page }) => {
   await openSession(page);
   for (const category of CATEGORIES) {
-    await typeSelect(page).selectOption(category);
+    await chooseType(page, category);
     const emptyPanel = page.getByText("No stations yet");
     if (await emptyPanel.isVisible()) {
       await expect(
@@ -105,12 +103,12 @@ test("no category asks for a station it gives you no way to add", async ({ page 
 test("a preset fills in the session in one tap", async ({ page }) => {
   await openSession(page);
   await page.getByRole("button", { name: "Solidcore 50m" }).click();
-  await expect(typeSelect(page)).toHaveValue("Solidcore");
+  await expectType(page, "Solidcore");
   await expect(elapsed(page).first()).toHaveValue("50:00");
   await expect(title(page)).toHaveValue("Solidcore");
 
   await page.getByRole("button", { name: "Tennis 60m" }).click();
-  await expect(typeSelect(page)).toHaveValue("Tennis");
+  await expectType(page, "Tennis");
   await expect(elapsed(page).first()).toHaveValue("60:00");
   await expect(title(page)).toHaveValue("Tennis");
 });
@@ -127,6 +125,7 @@ test("a second preset corrects the first rather than leaving it behind", async (
 
 test("a preset does not write over what you typed", async ({ page }) => {
   await openSession(page);
+  await openDetails(page);
   await title(page).fill("Doubles with Sam");
   await elapsed(page).first().fill("38:00");
   await page.getByRole("button", { name: "Solidcore 50m" }).click();
@@ -134,10 +133,85 @@ test("a preset does not write over what you typed", async ({ page }) => {
   await expect(elapsed(page).first()).toHaveValue("38:00");
 });
 
+test("leaving a preset takes back what its tap filled in, and nothing else", async ({ page }) => {
+  await athlete(page, "Gators").click();
+  await openSession(page);
+  await page.getByRole("button", { name: "Tennis 60m" }).click();
+  await expect(elapsed(page)).toHaveValue("60:00");
+  // Otherwise a strength session reached by way of Tennis is an hour called Tennis.
+  await chooseType(page, "Strength");
+  await expect(elapsed(page)).toHaveValue("");
+  await expect(title(page)).toHaveValue("");
+
+  // An hour you typed is yours, whichever types you pass through.
+  await elapsed(page).fill("60:00");
+  await page.getByRole("button", { name: "Tennis 60m" }).click();
+  await chooseType(page, "Strength");
+  await expect(elapsed(page)).toHaveValue("60:00");
+  await expect(title(page)).toHaveValue("");
+});
+
+test("a tap on the wrong type does not cost the stations you filled", async ({ page }) => {
+  await athlete(page, "Gators").click();
+  await openSession(page);
+  await chooseType(page, "MetCon");
+  await page.getByLabel("Done (cal)").first().fill("40");
+  await chooseType(page, "Tennis");
+  await expect(page.getByLabel("Done (cal)")).toHaveCount(0);
+  await chooseType(page, "MetCon");
+  await expect(page.getByLabel("Done (cal)").first()).toHaveValue("40");
+  // Tapping the type already chosen changes nothing.
+  await chooseType(page, "MetCon");
+  await expect(page.getByLabel("Done (cal)").first()).toHaveValue("40");
+});
+
+test("stations set aside come back in the unit chosen meanwhile", async ({ page }) => {
+  await athlete(page, "Gators").click();
+  await openSession(page);
+  const unitSwitch = page.getByRole("group", { name: "Weight unit" });
+  await unitSwitch.getByRole("button", { name: "lb" }).click();
+  await chooseType(page, "MetCon");
+  await page.getByLabel("Done (cal)").first().fill("40");
+  await page.getByLabel("Gators DB bench press load").fill("45");
+  // Left at the standard, which each unit's rack rounds in its own way.
+  const standard = page.getByLabel("Gators DB ground to overhead load");
+  await expect(standard).toHaveValue("35");
+  await chooseType(page, "Strength");
+  await unitSwitch.getByRole("button", { name: "kg" }).click();
+  await chooseType(page, "MetCon");
+  await expect(page.getByLabel("Done (cal)").first()).toHaveValue("40");
+  await expect(page.getByLabel("Gators DB bench press load")).toHaveValue("20.4");
+  await expect(standard).toHaveValue("15");
+});
+
+test("the details line says when and what, and a note is a tap away", async ({ page }) => {
+  await athlete(page, "Gators").click();
+  await openSession(page);
+  await expect(page.getByRole("group", { name: "Date" })).toHaveCount(0);
+  await openDetails(page);
+  await page.getByRole("button", { name: "Yesterday", exact: true }).click();
+  await page.getByLabel("Time of day").fill("07:45");
+  await title(page).fill("Easy hour");
+  await page.locator("form").getByRole("button", { name: /\bDone$/ }).click();
+  await expect(page.getByRole("button", { name: /^Yesterday, 07:45 · Easy hour/ })).toBeVisible();
+
+  await expect(page.getByLabel("Notes", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.getByLabel("Notes", { exact: true })).toBeFocused();
+  await page.keyboard.type("Windy");
+  await page.getByRole("button", { name: "Tennis 60m" }).click();
+  await expect(page.getByLabel("Notes", { exact: true })).toHaveValue("Windy");
+  await page.getByRole("button", { name: "Save session" }).click();
+  await expect(page.getByText("Session saved", { exact: true })).toBeVisible();
+  const [saved]: Workout[] = await page.evaluate(async () =>
+    (await fetch("/api/records").then((r) => r.json())).records);
+  expect(saved).toMatchObject({ title: "Easy hour", time: "07:45", notes: "Windy", category: "Tennis" });
+});
+
 test("a session with nothing timed can still be saved", async ({ page }) => {
   await page.getByRole("button", { name: "Gators", exact: true }).first().click();
   await openSession(page);
-  await typeSelect(page).selectOption("Strength");
+  await chooseType(page, "Strength");
   await page
     .locator("select")
     .filter({ has: page.locator('option[value="Deadlift"]') })
@@ -228,51 +302,49 @@ test("the session boxes take the colour of who is training", async ({ page }) =>
   const card = page.locator("form section").first();
   const ring = () => card.evaluate((el) => getComputedStyle(el).backgroundImage);
 
-  await expect(formatButton(page, "Hippos")).toHaveAttribute("data-athlete-outline", "hippos");
   await expect(athlete(page, "Hippos")).toHaveAttribute("data-athlete-outline", "hippos");
   await expect(card).toHaveAttribute("data-athlete-outline", "hippos");
-  await expect(formatButton(page, "Both")).not.toHaveAttribute("data-athlete-outline");
+  await expect(athlete(page, "Both")).not.toHaveAttribute("data-athlete-outline");
   const pink = await ring();
   expect(pink).toContain(colors.hippos);
   expect(pink).not.toContain(colors.gators);
 
-  await formatButton(page, "Both").click();
-  await expect(formatButton(page, "Both")).toHaveAttribute("data-athlete-outline", "both");
+  await athlete(page, "Both").click();
+  await expect(athlete(page, "Both")).toHaveAttribute("data-athlete-outline", "both");
   await expect(card).toHaveAttribute("data-athlete-outline", "both");
   const split = await ring();
   expect(split).toContain(colors.hippos);
   expect(split).toContain(colors.gators);
 
-  await formatButton(page, "Gators").click();
-  await expect(formatButton(page, "Gators")).toHaveAttribute("data-athlete-outline", "gators");
-  await expect(formatButton(page, "Both")).not.toHaveAttribute("data-athlete-outline");
+  await athlete(page, "Gators").click();
+  await expect(athlete(page, "Gators")).toHaveAttribute("data-athlete-outline", "gators");
+  await expect(athlete(page, "Both")).not.toHaveAttribute("data-athlete-outline");
   await expect(card).toHaveAttribute("data-athlete-outline", "gators");
   const green = await ring();
   expect(green).toContain(colors.gators);
   expect(green).not.toContain(colors.hippos);
 });
 
-test("format names who is training and matches the switch", async ({ page }) => {
-  // The journal opens on Hippos. Solo and Pairs name who is training.
+test("the header's switch is who a new session is for, and an edit has its own", async ({ page }) => {
+  // The journal opens on Hippos.
   await expect(athlete(page, "Hippos")).toHaveAttribute("aria-pressed", "true");
   await athlete(page, "Both").click();
   await openSession(page);
-  await expect(formatButton(page, "Both")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel(/elapsed time$/)).toHaveCount(2);
+  await expect(elapsed(page)).toHaveCount(2);
+  await athlete(page, "Gators").click();
+  await expect(elapsed(page)).toHaveCount(1);
+  await expect(page.getByLabel("Gators elapsed time")).toBeVisible();
 
-  await formatButton(page, "Gators").click();
+  // The form had the same choice a second time. An edit keeps it: one saved
+  // record is one athlete's, whoever the switch is on.
+  await openDetails(page);
+  await expect(page.getByRole("group", { name: "Athlete" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Tennis 60m" }).click();
+  await page.getByRole("button", { name: "Save session" }).click();
+  await openLog(page);
+  await page.getByLabel("Edit entry").click();
+  await openDetails(page);
   await expect(formatButton(page, "Gators")).toHaveAttribute("aria-pressed", "true");
-  await expect(athlete(page, "Gators")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel(/elapsed time$/)).toHaveCount(1);
-
-  await athlete(page, "Hippos").click();
-  await expect(formatButton(page, "Hippos")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel(/elapsed time$/)).toHaveCount(1);
-
-  await formatButton(page, "Both").click();
-  await expect(athlete(page, "Both")).toHaveAttribute("aria-pressed", "true");
-  await expect(formatButton(page, "Both")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel(/elapsed time$/)).toHaveCount(2);
 });
 
 test("pairs writes both people and one person writes a solo session", async ({ page }) => {
@@ -295,7 +367,7 @@ test("pairs writes both people and one person writes a solo session", async ({ p
   ]);
 
   await openSession(page);
-  await formatButton(page, "Hippos").click();
+  await athlete(page, "Hippos").click();
   await page.getByRole("button", { name: "Tennis 60m" }).click();
   await page.getByRole("button", { name: "Save session" }).click();
   await expect(page.getByText("Session saved")).toBeVisible();
@@ -309,6 +381,7 @@ test("pairs writes both people and one person writes a solo session", async ({ p
 test("the date is today, yesterday, or a day from the calendar", async ({ page }) => {
   await athlete(page, "Gators").click();
   await openSession(page);
+  await openDetails(page);
   const dates = page.getByRole("group", { name: "Date" });
   await expect(dates.getByRole("button", { name: "Today", exact: true })).toHaveAttribute(
     "aria-pressed",
@@ -372,6 +445,7 @@ test("pairs on an open edit stays one record", async ({ page }) => {
   await page.getByRole("button", { name: "Save session" }).click();
   await openLog(page);
   await page.getByLabel("Edit entry").click();
+  await openDetails(page);
   await expect(formatButton(page, "Gators")).toHaveAttribute("aria-pressed", "true");
   await formatButton(page, "Both").click();
   await expect(formatButton(page, "Both")).toHaveAttribute("aria-pressed", "true");
@@ -385,7 +459,7 @@ test("pairs on an open edit stays one record", async ({ page }) => {
 test("an Other session is logged under the name you give it", async ({ page }) => {
   await athlete(page, "Gators").click();
   await openSession(page);
-  await typeSelect(page).selectOption("Other");
+  await chooseType(page, "Other");
   await page.getByLabel("What was it?").fill("Hiking");
   await elapsed(page).first().fill("90:00");
   await page.getByRole("button", { name: "Save session" }).click();
@@ -398,11 +472,11 @@ test("an Other session is logged under the name you give it", async ({ page }) =
 test("the name field belongs to Other alone", async ({ page }) => {
   await athlete(page, "Gators").click();
   await openSession(page);
-  await typeSelect(page).selectOption("Other");
+  await chooseType(page, "Other");
   await expect(page.getByLabel("What was it?")).toBeVisible();
   await page.getByLabel("What was it?").fill("Hiking");
 
-  await typeSelect(page).selectOption("Tennis");
+  await chooseType(page, "Tennis");
   await expect(page.getByLabel("What was it?")).toHaveCount(0);
 
   // And it is not quietly carried along either: a name typed and then
@@ -425,7 +499,7 @@ test("the name field belongs to Other alone", async ({ page }) => {
 test("a typed burn is the session's, with or without a bodyweight, on any category", async ({ page }) => {
   await athlete(page, "Gators").click();
   await openSession(page);
-  await typeSelect(page).selectOption("Other");
+  await chooseType(page, "Other");
   await page.getByLabel("What was it?").fill("Hiking");
   await elapsed(page).first().fill("90:00");
   await page.getByLabel("Gators calories burned").fill("412");
@@ -439,7 +513,7 @@ test("a typed burn is the session's, with or without a bodyweight, on any catego
   await expect(page.getByLabel("Gators calories burned")).toHaveValue("412");
 
   // A measured burn is what the session burned, whatever it is called.
-  await typeSelect(page).selectOption("Tennis");
+  await chooseType(page, "Tennis");
   await expect(page.getByLabel("Gators calories burned")).toHaveValue("412");
   await page.getByRole("button", { name: "Update session" }).click();
   await expect
@@ -454,7 +528,7 @@ test("a typed burn is the session's, with or without a bodyweight, on any catego
 
 test("a time box opens the number pad and puts the colon in", async ({ page }) => {
   await openSession(page);
-  await typeSelect(page).selectOption("Other");
+  await chooseType(page, "Other");
   await page.getByRole("button", { name: "Station", exact: true }).click();
   // A number pad has no colon, so every box written mm:ss puts it in: the
   // last two digits are the seconds.
@@ -471,11 +545,11 @@ test("a time box opens the number pad and puts the colon in", async ({ page }) =
 
 test("a MetCon asks for no goal time and saves none", async ({ page }) => {
   await openSession(page);
-  await typeSelect(page).selectOption("Endurance");
+  await chooseType(page, "Endurance");
   await expect(page.getByLabel("Goal time")).toBeVisible();
   // Typed under another type, then out of sight: it must not ride along.
   await page.getByLabel("Goal time").fill("12:00");
-  await typeSelect(page).selectOption("MetCon");
+  await chooseType(page, "MetCon");
   await expect(page.getByLabel("Goal time")).toHaveCount(0);
   await page.getByLabel("Done (reps)").first().fill("30");
   await page.getByRole("button", { name: "Save session" }).click();
@@ -488,25 +562,25 @@ test("a MetCon asks for no goal time and saves none", async ({ page }) => {
   expect(saved.goal).toBeNull();
 });
 
-test("a circuit station shows its loads, not its target", async ({ page }) => {
+test("a circuit station starts its loads in the boxes, and shows no target", async ({ page }) => {
   await openSession(page);
-  await typeSelect(page).selectOption("MetCon");
+  await chooseType(page, "MetCon");
   const station = page.locator("li").filter({ hasText: "DB ground to overhead" });
-  await expect(station.getByText(/^Hippos .* · Gators /)).toBeVisible();
+  await expect(station.getByLabel("Hippos DB ground to overhead load")).toHaveValue("15");
   await expect(station.getByText(/Target/)).toHaveCount(0);
 });
 
 test("a lift can be added from the bottom of the list", async ({ page }) => {
   await openSession(page);
-  await typeSelect(page).selectOption("Strength");
+  await chooseType(page, "Strength");
   const lifts = page.getByLabel("Lift", { exact: true });
   await expect(lifts).toHaveCount(1);
   const add = page.getByRole("button", { name: "Lift", exact: true });
-  await expect(add).toHaveCount(2);
-  await add.last().click();
+  await expect(add).toHaveCount(1);
+  await add.click();
   await expect(lifts).toHaveCount(2);
   // The new lift lands just above the button that added it.
-  const [lift, button] = await Promise.all([lifts.last().boundingBox(), add.last().boundingBox()]);
+  const [lift, button] = await Promise.all([lifts.last().boundingBox(), add.boundingBox()]);
   expect(lift!.y).toBeLessThan(button!.y);
 });
 
@@ -516,7 +590,8 @@ test("a partial session shows its finish on the log, and an untimed one does not
   // Only the circuit's stations have a target, so one of them half done is
   // the part-finished session.
   const [row] = METCON;
-  await typeSelect(page).selectOption("Mixed");
+  await chooseType(page, "Mixed");
+  await openDetails(page);
   await title(page).fill("Half a row");
   await page.getByRole("button", { name: "Complete ATHX circuit" }).click();
   for (let station = METCON.length; station > 1; station--)
@@ -546,7 +621,7 @@ test("a partial session shows its finish on the log, and an untimed one does not
   await expect(partial.getByText(finish)).toBeVisible();
 
   await openSession(page);
-  await typeSelect(page).selectOption("Strength");
+  await chooseType(page, "Strength");
   await page
     .locator("select")
     .filter({ has: page.locator('option[value="Deadlift"]') })
@@ -564,7 +639,7 @@ test("a partial session shows its finish on the log, and an untimed one does not
 test("the full-workout scenario is no longer in the form", async ({ page }) => {
   await openSession(page);
   for (const category of CATEGORIES) {
-    await typeSelect(page).selectOption(category);
+    await chooseType(page, category);
     await expect(page.getByText("Full-workout scenario")).toHaveCount(0);
     await expect(page.getByText("Fatigue allowance on unperformed work")).toHaveCount(0);
   }
@@ -607,7 +682,7 @@ test("squats with no clock still show a burn", async ({ page }) => {
   await page.getByRole("button", { name: "Save settings" }).click();
 
   await openSession(page);
-  await typeSelect(page).selectOption("Strength");
+  await chooseType(page, "Strength");
   await page
     .locator("select")
     .filter({ has: page.locator('option[value="Back squat"]') })
@@ -628,7 +703,7 @@ test("advanced sets keep their own weight and reps", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await athlete(page, "Gators").click();
   await openSession(page);
-  await typeSelect(page).selectOption("Strength");
+  await chooseType(page, "Strength");
   await page
     .locator("select")
     .filter({ has: page.locator('option[value="Back squat"]') })
@@ -704,7 +779,7 @@ test("advanced sets keep their own weight and reps", async ({ page }) => {
 test("advanced opens one set over the form's defaults, not three copies of them", async ({ page }) => {
   await athlete(page, "Gators").click();
   await openSession(page);
-  await typeSelect(page).selectOption("Strength");
+  await chooseType(page, "Strength");
   await page
     .locator("select")
     .filter({ has: page.locator('option[value="Back squat"]') })
@@ -748,7 +823,7 @@ test("advanced opens one set over the form's defaults, not three copies of them"
 test("one session holds lifts, a part-finished MetCon with loads, and a run", async ({ page }) => {
   await athlete(page, "Gators").click();
   await openSession(page);
-  await expect(typeSelect(page)).toHaveValue("Mixed");
+  await expectType(page, "Mixed");
 
   // The header's switch is remembered, and the form's boxes read in the new unit.
   await page.getByRole("group", { name: "Weight unit" }).getByRole("button", { name: "kg" }).click();
@@ -766,7 +841,7 @@ test("one session holds lifts, a part-finished MetCon with loads, and a run", as
   await page.getByLabel("Gators DB ground to overhead load").fill("12.5");
   await page.getByLabel(/stopped at the time cap/).check();
 
-  await page.getByRole("button", { name: "Endurance" }).click();
+  await page.getByRole("button", { name: "Add endurance" }).click();
   await page.getByLabel("Covered (m)").fill("1000");
   await elapsed(page).fill("30:00");
   await page.getByRole("button", { name: "Save session" }).click();
@@ -827,7 +902,7 @@ test("a row starts in calories and saves each athlete's completed work, includin
 
 test("a station is picked from the ATHX stations alone, and starts at its own unit", async ({ page }) => {
   await openSession(page);
-  await typeSelect(page).selectOption("Mixed");
+  await chooseType(page, "Mixed");
   await expect(page.getByRole("button", { name: "Complete ATHX circuit", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Station", exact: true }).click();
   const station = page.getByLabel("Station", { exact: true });
@@ -841,20 +916,18 @@ test("a station is picked from the ATHX stations alone, and starts at its own un
     await station.selectOption(name);
     await expect(page.getByLabel("Unit", { exact: true })).toHaveValue(unit);
   }
-  // A run moved into MetCon is not on its list, so it is typed under Other.
-  await page.getByRole("button", { name: "Endurance", exact: true }).click();
-  const run = page.getByLabel("Station", { exact: true }).last();
-  await expect(run).toHaveValue("Run");
-  await page.getByLabel("Part", { exact: true }).last().selectOption("metcon");
-  await expect(run).toHaveValue("Other");
-  await expect(page.getByLabel("Name it", { exact: true })).toHaveValue("Run");
+  // Endurance work is a distance, and the button that added it says it is that.
+  await page.getByRole("button", { name: "Add endurance" }).click();
+  await expect(page.getByLabel("Station", { exact: true }).last()).toHaveValue("Run");
+  await expect(page.getByRole("group", { name: "Distance unit" })).toHaveCount(1);
+  await expect(page.getByLabel("Part", { exact: true })).toHaveCount(0);
 });
 
 test("a station only one of you did is saved for that one alone", async ({ page }) => {
   await athlete(page, "Both").click();
   await openSession(page);
   await page.getByRole("group", { name: "Weight unit" }).getByRole("button", { name: "kg" }).click();
-  await typeSelect(page).selectOption("Mixed");
+  await chooseType(page, "Mixed");
   await page.getByRole("button", { name: "Station", exact: true }).click();
   await page.getByLabel("Station", { exact: true }).selectOption("DB bench press");
   await page.getByLabel("Done (reps)").first().fill("30");
@@ -879,7 +952,7 @@ test("a station only one of you did is saved for that one alone", async ({ page 
 test("a run can be logged in metres, kilometres, or miles", async ({ page }) => {
   await athlete(page, "Gators").click();
   await openSession(page);
-  await typeSelect(page).selectOption("Endurance");
+  await chooseType(page, "Endurance");
   const units = page.getByRole("group", { name: "Distance unit" });
   const distanceUnit = (name: "meters" | "kilometers" | "miles") =>
     units.getByRole("button", { name, exact: true });
@@ -915,7 +988,7 @@ test("circuit loads start at the standard weight, and reopening keeps it", async
   // just because the form filled its weights in.
   await athlete(page, "Both").click();
   await openSession(page);
-  await typeSelect(page).selectOption("MetCon");
+  await chooseType(page, "MetCon");
   // Settings outlive each spec, so say which unit this one is in.
   const unitSwitch = page.getByRole("group", { name: "Weight unit" });
   await unitSwitch.getByRole("button", { name: "lb" }).click();
@@ -930,7 +1003,7 @@ test("circuit loads start at the standard weight, and reopening keeps it", async
   await unitSwitch.getByRole("button", { name: "lb" }).click();
   await expect(g2oh).toHaveValue("35");
 
-  const gators = page.locator("li").filter({ hasText: "DB ground to overhead" }).locator("div.rounded-lg").nth(1);
+  const gators = page.locator("li").filter({ hasText: "DB ground to overhead" }).getByRole("group", { name: "Gators" });
   await gators.getByLabel("Done (reps)").fill("30");
   await page.getByRole("button", { name: "Save session" }).click();
 
@@ -996,6 +1069,7 @@ test("an older MetCon keeps the goal it was saved with when edited", async ({ pa
   await openLog(page);
   await page.getByLabel("Edit entry").first().click();
   await expect(page.getByLabel("Goal time")).toHaveCount(0);
+  await openDetails(page);
   await title(page).fill("Renamed circuit");
   await page.getByRole("button", { name: "Update session" }).click();
   const read = () =>

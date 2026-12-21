@@ -1,7 +1,6 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
-import { Field } from "@/components/form-controls";
+import { ChevronDown, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -15,14 +14,18 @@ import {
 } from "@/lib/domain";
 import type { LastLift } from "@/lib/last-lift";
 import { num, type LiftSide, type SetDraft, type Side } from "./form-model";
-import { Column } from "./panel";
+import { AthleteName, CELL, Heads } from "./panel";
 
-/** One athlete's sets: one weight for all of them, or a row for each. */
+/** The name, three boxes, and a narrow end for the arrow or a set's X. */
+const GRID = "grid grid-cols-[4.5rem_repeat(3,minmax(0,1fr))_1.75rem] items-center gap-1.5";
+
+/** One athlete's sets: one line for all of them, or a line for each. */
 export function LiftSets({
   side,
   entry,
   unit,
   liftName,
+  heads,
   last,
   lastDay,
   onUseLast,
@@ -36,6 +39,8 @@ export function LiftSets({
   entry: LiftSide;
   unit: WeightUnit;
   liftName: string;
+  /** Name the columns above this line. The one under it, alike, need not. */
+  heads: boolean;
   /** This athlete's last time at the lift, offered to copy. */
   last: LastLift | null;
   lastDay: string;
@@ -56,71 +61,71 @@ export function LiftSets({
   const same = parsed.length > 0 && parsed.every((set) => set.kg === parsed[0].kg && set.reps === parsed[0].reps);
   const top = parsed.length > 0 ? liftTop(parsed.map(({ kg, reps }) => ({ kg, reps }))) : null;
   const lastSets = last ? formatLiftSets(last.lift, unit) : "";
+  // Offered until there is a weight: after that it is one more line to read past.
+  const unweighted = entry.advanced
+    ? entry.detail.every((set) => set.kg.trim() === "")
+    : entry.kg.trim() === "";
+  const toggle = (
+    <button
+      type="button"
+      aria-expanded={entry.advanced}
+      aria-label={`${who} advanced sets`}
+      title={entry.advanced ? "One line for every set" : "A weight and reps for each set"}
+      onClick={onToggle}
+      className="flex h-11 w-full items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <ChevronDown
+        aria-hidden="true"
+        className={`size-4 transition-transform motion-reduce:transition-none ${entry.advanced ? "rotate-180" : ""}`}
+      />
+    </button>
+  );
   return (
-    <Column side={side}>
-      {last ? (
-        <button
-          type="button"
-          onClick={onUseLast}
-          aria-label={`Use ${who}' last ${liftName}: ${lastSets}, ${lastDay}`}
-          className="flex w-full items-baseline justify-between gap-2 rounded-md border border-dashed px-2 py-1.5 text-left text-[11px] text-muted-foreground transition-colors hover:bg-muted"
-        >
-          <span className="min-w-0">
-            Last <span className="font-medium tabular-nums text-foreground">{lastSets}</span> · {lastDay}
-          </span>
-          <span className="shrink-0 font-medium text-foreground">Use</span>
-        </button>
-      ) : null}
-      <div>
-        <Button
-          type="button"
-          variant={entry.advanced ? "secondary" : "outline"}
-          size="xs"
-          aria-pressed={entry.advanced}
-          aria-label={`${who} advanced sets`}
-          onClick={onToggle}
-        >
-          Advanced
-        </Button>
-      </div>
+    <div role="group" aria-label={who}>
       {entry.advanced ? (
         <>
-          <ul className="space-y-2">
+          <div className={GRID}>
+            <AthleteName side={side} />
+            {[unit, "reps", "fail"].map((label) => (
+              <span key={label} aria-hidden="true" className="text-center text-xs text-muted-foreground">
+                {label}
+              </span>
+            ))}
+            {toggle}
+          </div>
+          <ul className="space-y-1.5">
             {entry.detail.map((set, index) => (
-              <li key={index} className="flex items-end gap-2">
-                <Field label={unit} className="min-w-0 flex-1">
-                  <Input
-                    value={set.kg}
-                    inputMode="decimal"
-                    className="h-8"
-                    aria-label={`${who} set ${index + 1} weight`}
-                    onChange={(event) => onSet(index, { kg: event.target.value })}
+              <li key={index} className={GRID}>
+                <span className="pl-3.5 text-xs text-muted-foreground">Set {index + 1}</span>
+                <Input
+                  value={set.kg}
+                  inputMode="decimal"
+                  className={CELL}
+                  aria-label={`${who} set ${index + 1} weight`}
+                  onChange={(event) => onSet(index, { kg: event.target.value })}
+                />
+                <Input
+                  value={set.reps}
+                  inputMode="numeric"
+                  className={CELL}
+                  aria-label={`${who} set ${index + 1} reps`}
+                  onChange={(event) => onSet(index, { reps: event.target.value })}
+                />
+                {/* The label is the box's room to be tapped; the box is named itself. */}
+                <label className="flex h-11 items-center justify-center">
+                  <Checkbox
+                    className="size-5"
+                    checked={Boolean(set.failed)}
+                    aria-label={`${who} set ${index + 1} failed the final rep`}
+                    title="Failed the final rep"
+                    onCheckedChange={(value) => onSet(index, { failed: value === true })}
                   />
-                </Field>
-                <Field label="Reps" className="min-w-0 flex-1">
-                  <Input
-                    value={set.reps}
-                    inputMode="numeric"
-                    className="h-8"
-                    aria-label={`${who} set ${index + 1} reps`}
-                    onChange={(event) => onSet(index, { reps: event.target.value })}
-                  />
-                </Field>
-                <Field label="Fail" className="w-9 shrink-0">
-                  <div className="flex h-8 items-center justify-center">
-                    <Checkbox
-                      checked={Boolean(set.failed)}
-                      aria-label={`${who} set ${index + 1} failed the final rep`}
-                      title="Failed the final rep"
-                      onCheckedChange={(value) => onSet(index, { failed: value === true })}
-                    />
-                  </div>
-                </Field>
+                </label>
                 {entry.detail.length > 1 ? (
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
+                    className="h-11 w-full px-0 text-muted-foreground has-[>svg]:px-0"
                     aria-label={`${who} remove set ${index + 1}`}
                     onClick={() => onRemove(index)}
                   >
@@ -130,54 +135,75 @@ export function LiftSets({
               </li>
             ))}
           </ul>
-          {entry.detail.length < 50 ? (
-            <Button type="button" variant="outline" size="xs" aria-label={`${who} add set`} onClick={onAdd}>
-              <Plus /> Set
-            </Button>
-          ) : null}
-          {top ? (
-            <p className="text-[11px] text-muted-foreground">
-              {same
-                ? `${parsed.length}×${parsed[0].reps} at ${formatWeight(parsed[0].kg, unit)}`
-                : `Heaviest ${formatWeight(top.kg, unit)} ${top.sets}×${top.reps}`}
-              {missed.length > 0
-                ? ` · last rep failed on set ${missed.join(", ")}`
-                : ""}
-            </p>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-x-3 pl-3.5">
+            {entry.detail.length < 50 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="-ml-2 h-11 px-2 text-xs has-[>svg]:px-2"
+                aria-label={`${who} add set`}
+                onClick={onAdd}
+              >
+                <Plus /> Set
+              </Button>
+            ) : null}
+            {top ? (
+              <p className="text-[11px] text-muted-foreground">
+                {same
+                  ? `${parsed.length}×${parsed[0].reps} at ${formatWeight(parsed[0].kg, unit)}`
+                  : `Heaviest ${formatWeight(top.kg, unit)} ${top.sets}×${top.reps}`}
+                {missed.length > 0
+                  ? ` · last rep failed on set ${missed.join(", ")}`
+                  : ""}
+              </p>
+            ) : null}
+          </div>
         </>
       ) : (
         <>
-          <Field label={unit}>
+          {heads ? <Heads grid={GRID} labels={[unit, "sets", "reps"]} /> : null}
+          <div className={GRID}>
+            <AthleteName side={side} />
             <Input
               value={entry.kg}
               inputMode="decimal"
-              className="h-8"
+              className={CELL}
+              aria-label={unit}
               onChange={(event) => onSimple({ kg: event.target.value })}
             />
-          </Field>
-          <div className="grid grid-cols-2 gap-2">
             {/* No placeholder: a grey 3 and 5 read as values and saved as one
                 set of one. Choosing the lift fills real defaults instead. */}
-            <Field label="Sets">
-              <Input
-                value={entry.sets}
-                inputMode="numeric"
-                className="h-8"
-                onChange={(event) => onSimple({ sets: event.target.value })}
-              />
-            </Field>
-            <Field label="Reps">
-              <Input
-                value={entry.reps}
-                inputMode="numeric"
-                className="h-8"
-                onChange={(event) => onSimple({ reps: event.target.value })}
-              />
-            </Field>
+            <Input
+              value={entry.sets}
+              inputMode="numeric"
+              className={CELL}
+              aria-label="Sets"
+              onChange={(event) => onSimple({ sets: event.target.value })}
+            />
+            <Input
+              value={entry.reps}
+              inputMode="numeric"
+              className={CELL}
+              aria-label="Reps"
+              onChange={(event) => onSimple({ reps: event.target.value })}
+            />
+            {toggle}
           </div>
         </>
       )}
-    </Column>
+      {last && unweighted ? (
+        <button
+          type="button"
+          onClick={onUseLast}
+          aria-label={`Use ${who}' last ${liftName}: ${lastSets}, ${lastDay}`}
+          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md pr-1 pl-3.5 text-left text-xs text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <span className="min-w-0">
+            Last <span className="font-medium tabular-nums text-foreground">{lastSets}</span> · {lastDay}
+          </span>
+          <span className="shrink-0 font-semibold text-foreground">Use</span>
+        </button>
+      ) : null}
+    </div>
   );
 }

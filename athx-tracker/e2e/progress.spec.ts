@@ -5,6 +5,7 @@ import { chooseTheme } from "./theme.ts";
 import { addDays } from "../lib/client.ts";
 import { DEFAULT_SETTINGS } from "../lib/domain.ts";
 import { previousWeek } from "../lib/protein-week.ts";
+import { chooseType } from "./session-form.ts";
 
 /** Pounds as the session form stores them. */
 const kg = (lb: number) => Math.round((lb / 2.20462262) * 100) / 100;
@@ -454,7 +455,7 @@ test("a session that beats a lift's best says so when it is saved", async ({ pag
   await reopen(page);
   await page.getByRole("group", { name: "Logging for" }).getByRole("button", { name: "Gators" }).click();
   await page.getByRole("button", { name: "Session", exact: true }).click();
-  await page.locator("select").filter({ has: page.locator('option[value="Tennis"]') }).selectOption("Strength");
+  await chooseType(page, "Strength");
   await page
     .locator("select")
     .filter({ has: page.locator('option[value="Back squat"]') })

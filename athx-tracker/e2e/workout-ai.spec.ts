@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { PASSPHRASE } from "../playwright.config.ts";
 import { DEFAULT_SETTINGS, type Workout } from "../lib/domain.ts";
 import { LIFTS } from "../lib/exercises.ts";
+import { chooseType, expectType, openDetails } from "./session-form.ts";
 
 const blank = { kg: null, sets: null, reps: null };
 const draft = {
@@ -102,13 +103,13 @@ test("sets that differ fill a row each, and reps never said save as none", async
   await fill(page).click();
   const weight = (n: number) => page.getByLabel(`Hippos set ${n} weight`);
   const reps = (n: number) => page.getByLabel(`Hippos set ${n} reps`);
-  await expect(page.getByRole("button", { name: "Hippos advanced sets" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Hippos advanced sets" })).toHaveAttribute("aria-expanded", "true");
   await expect(weight(1)).toHaveValue("135");
   await expect(reps(2)).toHaveValue("3");
   await expect(weight(3)).toHaveValue("225");
   await expect(reps(3)).toHaveValue("");
   // Sets that were all the same stay one line.
-  await expect(page.getByRole("button", { name: "Gators advanced sets" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Gators advanced sets" })).toHaveAttribute("aria-expanded", "false");
   await expect(lifts(page).getByRole("textbox", { name: "lb", exact: true })).toHaveValue("95");
   await expect(lifts(page).getByRole("textbox", { name: "Sets", exact: true })).toHaveValue("3");
   await expect(lifts(page).getByRole("textbox", { name: "Reps", exact: true })).toHaveValue("8");
@@ -132,7 +133,7 @@ test("a set described as failed keeps the reps tried and ticks its failed box", 
   await page.getByLabel("Workout description").fill("Hippos deadlift 3 at 315, then tried 3 at 315 and failed; Gators 3x5x135");
   await fill(page).click();
   // A failed set opens a row each, since only a row has the failed box.
-  await expect(page.getByRole("button", { name: "Hippos advanced sets" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Hippos advanced sets" })).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByLabel("Hippos set 2 reps")).toHaveValue("3");
   await expect(page.getByRole("checkbox", { name: "Hippos set 1 failed the final rep" })).not.toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Hippos set 2 failed the final rep" })).toBeChecked();
@@ -222,6 +223,7 @@ test("an AI burn the workout was edited away from is worked out again on save", 
   await expect(page.getByLabel("Session", { exact: true })).toHaveValue("Tennis");
   // Opened and not typed in, it is no draft.
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("athx-drafts") ?? '{"drafts":[]}').drafts.length)).toBe(0);
+  await openDetails(page);
   await page.getByLabel("Session", { exact: true }).fill("Singles");
   await page.getByRole("button", { name: "Update session", exact: true }).click();
   await expect.poll(async () => (await saved(page)).find(w => w.athlete === "hippos")?.title).toBe("Singles");
@@ -269,6 +271,7 @@ test("an estimator from before burns leaves the box empty, and the session's bur
 });
 
 test("AI failure preserves the description and existing workout fields", async ({ page }) => {
+  await openDetails(page);
   await page.getByLabel("Session", { exact: true }).fill("My existing workout");
   await page.getByLabel("Hippos elapsed time").fill("25:00");
   await page.getByLabel("Workout description").fill("Deadlift 1 x 2 at 185 lb");
@@ -366,6 +369,7 @@ test("changing athletes during an AI request discards its old response", async (
     await waiting;
     await route.fulfill({ json: { draft } }).catch(() => {});
   });
+  await openDetails(page);
   await page.getByLabel("Session", { exact: true }).fill("Keep this workout");
   await page.getByLabel("Workout description").fill("Deadlift 1 x 2 at 185 lb");
   const requested = page.waitForRequest("**/api/workout-draft");
@@ -436,7 +440,7 @@ test("AI workout form fits a phone screen", async ({ page }) => {
 
 test("an ATHX station is not on the lift list, and one described as a lift fills a MetCon station", async ({ page }) => {
   const lb = 0.45359237;
-  await page.getByLabel("Type", { exact: true }).selectOption("Mixed");
+  await chooseType(page, "Mixed");
   const offered = await lifts(page).getByLabel("Lift", { exact: true }).locator("option").evaluateAll((options) =>
     options.map((option) => (option as HTMLOptionElement).value));
   expect(offered).toEqual(["", ...LIFTS.flatMap((group) => group.items), "Other"]);
@@ -449,7 +453,7 @@ test("an ATHX station is not on the lift list, and one described as a lift fills
   } } }));
   await page.getByLabel("Workout description").fill("Deadlifts, then DB bench: Hippos 3x10 at 35, Gators 3x8 at 50");
   await fill(page).click();
-  await expect(page.getByLabel("Type", { exact: true })).toHaveValue("Mixed");
+  await expectType(page, "Mixed");
   await expect(lifts(page).getByLabel("Lift", { exact: true })).toHaveValue("Deadlift");
   await expect(stations(page).getByLabel("Station", { exact: true })).toHaveValue("DB bench press");
   await expect(page.getByLabel("Done (reps)").first()).toHaveValue("30");
@@ -483,6 +487,7 @@ test("an ATHX station saved as a lift before they were stations alone survives a
   await page.getByLabel("Edit entry").first().click();
   await expect(lifts(page).getByLabel("Lift", { exact: true })).toHaveValue("Other");
   await expect(lifts(page).getByLabel("Name it")).toHaveValue("DB bench press");
+  await openDetails(page);
   await page.getByLabel("Session", { exact: true }).fill("Bench");
   await page.getByRole("button", { name: "Update session", exact: true }).click();
   await expect.poll(async () => (await saved(page))[0].title).toBe("Bench");

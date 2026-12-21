@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PASSPHRASE } from "../playwright.config.ts";
+import { chooseType, openDetails } from "./session-form.ts";
 
 // Half a meal typed when the phone locks, or the app is swiped away, has to
 // be there when it opens again; and what was set aside has to be findable.
@@ -92,8 +93,9 @@ test("saving a draft clears it, and so does discarding one", async ({ page }) =>
 
 test("a session typed and left comes back, lifts and all", async ({ page }) => {
   await tab(page, "Session");
+  await openDetails(page);
   await page.getByLabel("Session", { exact: true }).fill("Half logged session");
-  await page.locator("select").filter({ has: page.locator('option[value="Tennis"]') }).selectOption("Strength");
+  await chooseType(page, "Strength");
   await page.locator("select").filter({ has: page.locator('option[value="Back squat"]') }).first().selectOption("Back squat");
   await page.getByRole("textbox", { name: "lb", exact: true }).fill("135");
   await page.getByRole("textbox", { name: "Sets", exact: true }).fill("3");
@@ -153,7 +155,7 @@ test("a draft the form cannot open is removed instead of breaking the app", asyn
   await tab(page, "Session");
   await expect(page.getByText("A draft could not be opened, so it was removed.")).toBeVisible();
   await page.getByRole("button", { name: "Start afresh" }).click();
-  await expect(page.getByRole("group", { name: "Session presets" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Type", exact: true })).toBeVisible();
   expect(await kept(page)).toBe(0);
   // The rest of the app never went anywhere.
   await tab(page, "Today");

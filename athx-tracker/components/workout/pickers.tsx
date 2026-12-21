@@ -1,6 +1,5 @@
 "use client";
 
-import { Field } from "@/components/form-controls";
 import { SlideThumb } from "@/components/slide-thumb";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,7 +10,9 @@ import {
 } from "@/components/ui/native-select";
 import { athleteOutline } from "@/lib/athlete-outline";
 import { ATHLETES, type DistanceUnit, type Segment } from "@/lib/domain";
+import { cn } from "@/lib/utils";
 import { OTHER, type Format, type Groups } from "./form-model";
+import { CELL } from "./panel";
 
 const DISTANCE_CHOICES: readonly { value: DistanceUnit; name: string }[] = [
   { value: "m", name: "meters" },
@@ -46,6 +47,19 @@ export function DistanceUnits({
   );
 }
 
+/** A select that reads as the row's own text, with only its arrow to say so. */
+export function PlainSelect({ className, ...props }: React.ComponentProps<typeof NativeSelect>) {
+  return (
+    <NativeSelect
+      {...props}
+      className={cn(
+        "h-11 field-sizing-content border-transparent bg-transparent pl-0 text-base font-semibold text-ellipsis shadow-none dark:bg-transparent dark:hover:bg-transparent",
+        className,
+      )}
+    />
+  );
+}
+
 export function ExercisePicker({
   label,
   choice,
@@ -53,6 +67,7 @@ export function ExercisePicker({
   groups,
   onChoice,
   onCustom,
+  children,
 }: {
   label: string;
   choice: string;
@@ -61,38 +76,42 @@ export function ExercisePicker({
   groups: Groups;
   onChoice: (value: string) => void;
   onCustom: (value: string) => void;
+  /** What sits at the end of the name's line: its unit, or its X. */
+  children?: React.ReactNode;
 }) {
   return (
     <div className="space-y-2">
-      <Field label={label}>
-        <NativeSelect
-          size="sm"
-          value={choice}
-          onChange={(event) => onChoice(event.target.value)}
-        >
-          <NativeSelectOption value="">Choose…</NativeSelectOption>
-          {groups.map((group) => (
-            <NativeSelectOptGroup key={group.group} label={group.group}>
-              {group.items.map((item) => (
-                <NativeSelectOption key={item} value={item}>
-                  {item}
-                </NativeSelectOption>
-              ))}
-            </NativeSelectOptGroup>
-          ))}
-          <NativeSelectOption value={OTHER}>Other…</NativeSelectOption>
-        </NativeSelect>
-      </Field>
+      <div className="flex items-center gap-1">
+        <div className="min-w-0 flex-1">
+          <PlainSelect
+            aria-label={label}
+            value={choice}
+            onChange={(event) => onChoice(event.target.value)}
+          >
+            <NativeSelectOption value="">Choose…</NativeSelectOption>
+            {groups.map((group) => (
+              <NativeSelectOptGroup key={group.group} label={group.group}>
+                {group.items.map((item) => (
+                  <NativeSelectOption key={item} value={item}>
+                    {item}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelectOptGroup>
+            ))}
+            <NativeSelectOption value={OTHER}>Other…</NativeSelectOption>
+          </PlainSelect>
+        </div>
+        {children}
+      </div>
       {choice === OTHER ? (
-        <Field label="Name it">
-          <Input
-            value={custom}
-            maxLength={80}
-            placeholder="Exercise name"
-            className="h-8"
-            onChange={(event) => onCustom(event.target.value)}
-          />
-        </Field>
+        <Input
+          value={custom}
+          maxLength={80}
+          placeholder="Exercise name"
+          className={`${CELL} px-3 text-left`}
+          aria-label="Name it"
+          onChange={(event) => onCustom(event.target.value)}
+        />
       ) : null}
     </div>
   );

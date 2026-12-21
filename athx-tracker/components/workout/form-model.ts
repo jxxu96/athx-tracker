@@ -88,6 +88,12 @@ export const SAVED_CATEGORIES = [
 export const circuitStation = (station: Pick<Station, "name" | "fixed">) =>
   station.fixed ? METCON.find((s) => s.name === station.name) : undefined;
 
+/** What a circuit station's name leaves out. Its weights are in the boxes already. */
+export const circuitNote = (station: Pick<Station, "name" | "fixed">) => {
+  const circuit = circuitStation(station);
+  return circuit?.before ?? circuit?.note ?? circuit?.after?.replace(" / ", "Per ") ?? "";
+};
+
 /** Whether saved work is just what the circuit asks of one of its stations. */
 export const asPrescribed = (segment: Pick<Segment, "name" | "unit" | "target">) =>
   METCON.some((s) => s.name === segment.name && s.unit === segment.unit && s.target === segment.target);

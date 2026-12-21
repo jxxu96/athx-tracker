@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PASSPHRASE } from "../playwright.config.ts";
+import { openDetails } from "./session-form.ts";
 
 const meal = {
   name: "Background rice bowl", calories: 600, protein: 40, carbs: 65, fat: 20,
@@ -48,6 +49,7 @@ test("meal and session run concurrently across tabs and each popup opens its ret
     await route.fulfill({ json: { draft: workout } });
   });
   await section(page, "Session").click();
+  await openDetails(page);
   await page.getByRole("group", { name: "Date" }).getByRole("button", { name: "Yesterday", exact: true }).click();
   await page.getByLabel("Workout description").fill("Deadlift 3 x 5 at 60 kg");
   await page.getByRole("button", { name: "Fill workout with AI", exact: true }).click();
@@ -84,6 +86,7 @@ test("meal and session run concurrently across tabs and each popup opens its ret
   await section(page, "Meal").click();
   await expect(page.getByLabel("Calories (kcal)")).toHaveValue("600");
   await section(page, "Session").click();
+  await openDetails(page);
   await expect(page.getByRole("group", { name: "Date" }).getByRole("button", { name: "Today", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Workout description")).toHaveValue("");
   expect(mealCalls).toBe(1);
