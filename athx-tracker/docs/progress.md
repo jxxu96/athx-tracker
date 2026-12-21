@@ -1,6 +1,7 @@
 # Progress
 
-- **Progress** — the main lifts for each athlete: split jerk, overhead press
+- **Progress** — four views: Main lifts, Race day, ATHX benchmarks and the
+  weekly review. **Main lifts** opens first: the main lifts for each athlete: split jerk, overhead press
   (push press for Hippos), back squat and deadlift, each at the rep max the
   race's Strength asks for: a 1RM for the jerk and the press, which are both
   shoulder to overhead, a 2RM back squat and a 3RM deadlift. Each shows its
@@ -28,7 +29,7 @@
   best belongs to the first day it was reached. Names are
   matched the way a described workout's are, so "OHP" typed under Other counts,
   while push press, front squat and Romanian deadlift stay lifts of their own.
-  Together sessions count for neither athlete. The total is the athlete's
+  Sessions logged as one entry for Both count for neither athlete. The total is the athlete's
   share of the Strength score: shoulder to overhead, back squat and deadlift
   added, where shoulder to overhead counts any press or jerk the race does,
   so its best is the race estimate's figure. Its target takes the higher of
@@ -53,6 +54,13 @@
   the app opens no heavier; offline before that, a chart's place stays empty
   and the figures above it still show. All of it is worked out over the whole
   journal, not the slice the phone holds.
+  **Race day** is each zone's progress from its first estimate to its goal
+  (Strength's from the lift targets), then the race-day estimate: the pair's
+  Strength score, each athlete's share of it, and where it would have placed
+  among last season's mixed Lite pairs; the 2.4 km run times and SkiErg
+  distance for Endurance; and the MetCon X time. It was a box on Today. See
+  [Race day](race.md). A goal or target not set yet says so, and the words
+  open Setup on its field.
   **ATHX benchmarks** compares actual circuit times and individual station splits,
   with best, latest, previous and attempt history. Only matching work, loads and
   solo/pairs context are compared; unknown loads stay separate from recorded

@@ -239,9 +239,6 @@ export function IngredientWeights({
               {adding ? "Adding…" : "Add"}
             </Button>
           </div>
-          <p className="text-[11px] text-muted-foreground">
-            Slide one to 0 to leave it out and keep it as an option. A × is how many servings of what was estimated; weigh it in g to give grams instead. Added and weighed ones are estimated once. Update the template to keep changes.
-          </p>
           {shown ? <p role="alert" className="text-xs text-destructive">{shown}</p> : null}
         </div>
       ) : null}

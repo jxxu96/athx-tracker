@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Benchmarks } from "@/components/progress/benchmarks";
 import { Creature, RUNNER_BOX, RUNNER_GAP } from "@/components/progress/creatures";
+import { RaceEstimate, RaceProgress } from "@/components/progress/race-estimate";
+import { SetupLink } from "@/components/setup-link";
 import { WeeklyReview } from "@/components/progress/weekly-review";
 import { BodyweightChart, LiftChart, ProteinChart } from "@/components/progress/lazy-charts";
 import { Button } from "@/components/ui/button";
@@ -20,7 +22,8 @@ import { weeklyAverage, type BodyweightHistory } from "@/lib/bodyweight";
 import { formatDay } from "@/lib/client";
 import { formatAmount, targetPercent } from "@/lib/fuel";
 import { wearsProteinBagel } from "@/lib/protein-week";
-import { STRENGTH_2027, STRENGTH_LIFTS } from "@/lib/race";
+import { zoneGoals } from "@/lib/race";
+import { setupField } from "@/lib/setup-link";
 import type { JournalSummary } from "@/lib/summary";
 import {
   carriedDown,
@@ -145,7 +148,7 @@ function Stat({
 }: {
   label: React.ReactNode;
   value: string;
-  notes: string[];
+  notes: React.ReactNode[];
   swatch?: React.ReactNode;
   /**
    * One of five columns. On a phone the swatch sits over its label, with less
@@ -356,11 +359,11 @@ function Bar({
   );
 }
 
-/** What is left to the target, in the screen unit alone. */
-function targetNotes(targetKg: number, bestKg: number | null, unit: WeightUnit) {
-  const notes: string[] = [];
+/** What is left to the target, in the screen unit alone; with none, where to set it. */
+function targetNotes(targetKg: number, bestKg: number | null, unit: WeightUnit, field: string) {
+  const notes: React.ReactNode[] = [];
   if (!(targetKg > 0)) {
-    notes.push("Set in Setup");
+    notes.push(<SetupLink field={field}>Set in Setup</SetupLink>);
     return notes;
   }
   if (bestKg === null) return notes;
@@ -377,12 +380,6 @@ function targetNotes(targetKg: number, bestKg: number | null, unit: WeightUnit) 
 function asSet(kg: number | null) {
   return kg !== null && kg > 0 ? { kg } : null;
 }
-
-/** "Shoulder to overhead 1RM, back squat 2RM and deadlift 3RM". */
-const [OVERHEAD, ...BELOW] = STRENGTH_LIFTS.map(
-  ({ key, name }, index) => `${index ? name.toLowerCase() : name} ${STRENGTH_2027.reps[key]}RM`,
-);
-const TOTAL_OF = `${OVERHEAD}, ${BELOW.join(" and ")}`;
 
 function Total({
   athlete,
@@ -416,12 +413,7 @@ function Total({
   const figure = (kg: number | null) => (kg !== null && kg > 0 ? formatWeight(kg, unit) : "—");
   return (
     <div role="group" aria-label={`${ATHLETES[athlete].name} total`} className="space-y-2.5 py-4">
-      <div>
-        <h3 className="text-sm font-medium">Total</h3>
-        <p className="text-[11px] text-muted-foreground">
-          {TOTAL_OF} · any press or jerk counts overhead
-        </p>
-      </div>
+      <h3 className="text-sm font-medium">Total</h3>
       <div>
         {marks ? (
           <Bar
@@ -458,7 +450,7 @@ function Total({
             narrow={narrow}
             label="Target"
             value={figure(total.target)}
-            notes={targetNotes(total.target ?? 0, total.best, unit)}
+            notes={targetNotes(total.target ?? 0, total.best, unit, setupField.lifts)}
             swatch={total.target ? <Swatch kind="target" color={color} /> : null}
           />
         </dl>
@@ -507,9 +499,11 @@ function Lift({
           {heading}
           <p className="text-xs text-muted-foreground">
             Not logged yet ·{" "}
-            {lift.target > 0
-              ? `target ${formatWeight(lift.target, unit)}`
-              : "no target"}
+            {lift.target > 0 ? (
+              `target ${formatWeight(lift.target, unit)}`
+            ) : (
+              <SetupLink field={setupField.lift(athlete, lift.key)}>no target</SetupLink>
+            )}
           </p>
         </div>
         {marks ? <Bar bar={marks} color={color} unit={unit} runner={athlete} bagel={bagel} /> : null}
@@ -579,7 +573,7 @@ function Lift({
             narrow={narrow}
             label="Target"
             value={lift.target > 0 ? formatWeight(lift.target, unit) : "—"}
-            notes={targetNotes(lift.target, best.kg, unit)}
+            notes={targetNotes(lift.target, best.kg, unit, setupField.lift(athlete, lift.key))}
             swatch={marks && lift.target > 0 ? <Swatch kind="target" color={color} /> : null}
           />
         </dl>
@@ -673,6 +667,18 @@ function BodyweightTrend({
   );
 }
 
+/**
+ * Progress's views. Race day is each zone's progress and the race-day
+ * estimate, which used to be a box on Today.
+ */
+const VIEWS = [
+  { key: "lifts", name: "Main lifts" },
+  { key: "race", name: "Race day" },
+  { key: "athx", name: "Benchmarks" },
+  { key: "weekly", name: "Weekly review" },
+] as const;
+type View = (typeof VIEWS)[number]["key"];
+
 export function Progress({
   records,
   settings,
@@ -696,7 +702,7 @@ export function Progress({
   /** Set when only the recent slice is loaded, which can hide an older benchmark or week. */
   onLoadAll?: () => void;
 }) {
-  const [view, setView] = useState<"lifts" | "athx" | "weekly">("lifts");
+  const [view, setView] = useState<View>("lifts");
   const unit = settings.weightUnit ?? "lb";
   // Settings saved before lift targets existed have none stored. Read here,
   // not from the figures, so a target just saved shows before they refresh.
@@ -706,17 +712,29 @@ export function Progress({
   return (
     <div className="space-y-4 pb-4">
       <div role="group" aria-label="Progress view" className="flex flex-wrap gap-2">
-        {([{ key: "lifts", name: "Main lifts" }, { key: "athx", name: "Benchmarks" }, { key: "weekly", name: "Weekly review" }] as const).map(({ key, name }) => (
+        {VIEWS.map(({ key, name }) => (
           <Button key={key} type="button" size="sm" variant={view === key ? "default" : "outline"} aria-label={key === "athx" ? "ATHX benchmarks" : name} aria-pressed={view === key} onClick={() => setView(key)}>{name}</Button>
         ))}
       </div>
-      {view !== "lifts" && records.length < journalTotal && onLoadAll ? (
+      {(view === "athx" || view === "weekly") && records.length < journalTotal && onLoadAll ? (
         <div className="rounded-xl bg-muted/60 px-3 py-2.5 text-xs text-muted-foreground">
           <p>Using the latest {formatAmount(records.length)} of {formatAmount(journalTotal)} entries. Older entries could change a benchmark or a weekly comparison.</p>
           <Button type="button" variant="outline" size="sm" className="mt-2" disabled={loadingAll} onClick={onLoadAll}>{loadingAll ? "Loading…" : "Include the full journal"}</Button>
         </div>
       ) : null}
-      {view === "athx" ? <Benchmarks records={records} today={today} unit={unit} />
+      {view === "race" ? (
+        // Worked out on the server over the whole journal, like the lifts.
+        <section aria-label="Race day" className="rounded-2xl border bg-card p-5 sm:p-6">
+          <RaceProgress
+            estimate={figures.race}
+            start={figures.raceStart}
+            goals={zoneGoals(targets, settings.raceGoals, unit)}
+            today={today}
+            unit={unit}
+          />
+          <RaceEstimate estimate={figures.race} placing={figures.placing} unit={unit} />
+        </section>
+      ) : view === "athx" ? <Benchmarks records={records} today={today} unit={unit} />
         : view === "weekly" ? <WeeklyReview records={records} today={today} unit={unit} /> : <>
       {PEOPLE.map((athlete) => {
         const rows = figures.lifts[athlete].map((row) => ({
@@ -764,9 +782,9 @@ export function Progress({
 
       {together > 0 ? (
         <p className="text-xs text-muted-foreground">
-          {together} together session{together === 1 ? "" : "s"} with these lifts{" "}
-          {together === 1 ? "is" : "are"} not included. A shared session has no
-          single athlete.
+          {together} Both session{together === 1 ? "" : "s"} with these lifts{" "}
+          {together === 1 ? "is" : "are"} not included. Logged as one entry,{" "}
+          {together === 1 ? "it has" : "they have"} no single athlete.
         </p>
       ) : null}
       </>}

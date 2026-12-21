@@ -1649,10 +1649,6 @@ export function MealForm({
               onAdd={ingredientEstimates.add}
               onWeigh={ingredientEstimates.weigh}
             />
-          ) : kept && !splitting && !expanded ? (
-            <p className="text-xs text-muted-foreground">
-              Estimate this template once to save nutrition for each weighed ingredient.
-            </p>
           ) : null}
         </fieldset>
         <Button
@@ -1905,11 +1901,6 @@ export function MealForm({
             ))}
           </div>
           <SizeSlider label="Meal size" percent={mealPercent} full={mealFull} disabled={busy} onPercent={resizeMeal} />
-          {expanded ? (
-            <p className="text-[11px] text-muted-foreground">
-              The items below add up to these. Change an item to change the meal.
-            </p>
-          ) : null}
 
           {canCheckCalories ? (
             <div className="space-y-2 rounded-xl border bg-muted/40 p-3">
@@ -2010,11 +2001,16 @@ export function MealForm({
             {error}
           </p>
         ) : null}
-
-        <Button type="submit" size="lg" className="w-full" disabled={saving || estimatingDishIds.size > 0}>
+      </fieldset>
+      {/* Sticks above the bottom bar, as Setup's and Session's do. Outside the
+          fieldset, which would hold it to its own short stretch of the page:
+          a meal for both has only this in it. Disabled as the fieldset's
+          controls are, and while a dish is still being estimated. */}
+      <div className="sticky bottom-[calc(var(--nav-height)+0.75rem)] z-10">
+        <Button type="submit" size="lg" className="w-full shadow-lg" disabled={busy || estimatingDishIds.size > 0}>
           {saving ? "Saving…" : editing ? "Update meal" : "Save meal"}
         </Button>
-      </fieldset>
+      </div>
       <Dialog
         open={active && refineOpen}
         onOpenChange={(open) => {

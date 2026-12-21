@@ -141,12 +141,7 @@ export function EstimatorWeights({
     : FIGURES;
   return (
     <section aria-label="Estimator weights" className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
-      <div>
-        <h3 className="text-sm font-semibold">Estimator weights</h3>
-        <p className="text-[11px] text-muted-foreground">
-          Each estimator&apos;s macros, to correct, and how much it counts. Weights stay on this phone for the next meal.
-        </p>
-      </div>
+      <h3 className="text-sm font-semibold">Estimator weights</h3>
       <ul className="space-y-2">
         {shown.map(({ provider, estimate, edited }) => {
           const on = included.includes(provider);

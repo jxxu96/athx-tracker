@@ -23,6 +23,8 @@ async function seed(page: Page, records: RecordItem[]) {
     }
   }, records);
   await page.reload();
+  // It opens folded to its line.
+  await panel(page).getByRole("button", { name: "Expand Sessions" }).click();
 }
 
 const panel = (page: Page) =>
@@ -70,7 +72,7 @@ test("the last seven days show what was done, and a day opens on its own", async
   await days(page).getByRole("button", { name: /^Monday 26 October/ }).click();
   await expect(list).toHaveCount(2);
   await expect(panel(page).getByText("Morning squats")).toHaveCount(0);
-  await expect(list.filter({ hasText: "Pairs circuit" })).toContainText("Together · MetCon · Pairs");
+  await expect(list.filter({ hasText: "Pairs circuit" })).toContainText("Both · MetCon · Pairs");
   // Choosing a day is not tapping the box, so it stays open.
   await expect(panel(page).getByRole("button", { name: "Collapse Sessions" })).toBeVisible();
 
@@ -89,7 +91,7 @@ test("the last seven days show what was done, and a day opens on its own", async
   await expect(panel(page).getByText("October 2026", { exact: true })).toBeVisible();
   await expect(days(page).getByRole("button")).toHaveCount(31);
   await expect(days(page).getByRole("button", { name: /^Thursday 29 October/ })).toBeDisabled();
-  await expect(panel(page).getByText("Tap a day to see what was done.")).toBeVisible();
+  await expect(list).toHaveCount(0);
   await days(page).getByRole("button", { name: "Tuesday 20 October: 1 session" }).click();
   await expect(list).toHaveCount(1);
   await expect(list).toContainText("Old run");
@@ -137,6 +139,6 @@ test("the weekly count is days trained, so a second session on the same day adds
     panel(page).getByRole("row", { name: new RegExp(`^${who}`) }).getByRole("cell").first();
   await expect(thisWeek("Hippos")).toContainText("2/4 days");
   await expect(thisWeek("Gators")).toContainText("1/4 days");
-  await expect(thisWeek("Together")).toContainText("1/4 days");
+  await expect(thisWeek("Both")).toContainText("1/4 days");
   await expect(panel(page).getByRole("row", { name: /^Logged/ }).getByRole("cell").first()).toHaveText("4 sessions");
 });
