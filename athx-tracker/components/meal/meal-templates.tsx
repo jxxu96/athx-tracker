@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useMemo, useState } from "react";
-import { Plus, Sparkles, X } from "lucide-react";
+import { Plus, Search, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -34,6 +34,7 @@ import {
   formatGrams,
   mealOffers,
   removeTemplate,
+  searchOffers,
   templateDescription,
   upsertTemplate,
   type MealOffer,
@@ -141,6 +142,8 @@ export const MealTemplateList = memo(function MealTemplateList({
   const [estimating, setEstimating] = useState(false);
   // The compact row is for logging; managing the templates opens the full list.
   const [managing, setManaging] = useState(false);
+  // Narrows the row and the Manage list alike; the save button stays.
+  const [query, setQuery] = useState("");
   // Worked out from every meal loaded, so only when those or the templates
   // change, not when the list draws again for being disabled or relabelled.
   const groups = useMemo(() => {
@@ -154,6 +157,12 @@ export const MealTemplateList = memo(function MealTemplateList({
       }))
       .filter((group) => group.offers.length > 0);
   }, [showOffers, templates, loggingFor, meals, today]);
+  const found = useMemo(
+    () => groups
+      .map((group) => ({ ...group, offers: searchOffers(group.offers, query) }))
+      .filter((group) => group.offers.length > 0),
+    [groups, query],
+  );
 
   function openEditor(athlete: "hippos" | "gators", offer: MealOffer) {
     setListError("");
@@ -398,6 +407,7 @@ export const MealTemplateList = memo(function MealTemplateList({
 
   const busy = disabled || saving || estimating;
   const offers = groups.flatMap((group) => group.offers.map((offer) => ({ athlete: group.athlete, offer })));
+  const shown = found.flatMap((group) => group.offers.map((offer) => ({ athlete: group.athlete, offer })));
 
   return (
     <>
@@ -407,28 +417,56 @@ export const MealTemplateList = memo(function MealTemplateList({
       aria-label="Meal templates"
       className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Templates</h3>
+      <div className="flex items-center gap-2">
+        <h3 className="shrink-0 text-sm font-semibold">Templates</h3>
         {offers.length > 0 ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            aria-expanded={managing}
-            onClick={() => setManaging((current) => !current)}
-          >
-            {managing ? "Done" : "Manage templates"}
-          </Button>
+          <>
+            <div className="relative min-w-0 flex-1 sm:max-w-56">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+              />
+              {/* 16px on phones, so focusing it does not zoom the page. */}
+              <Input
+                type="search"
+                value={query}
+                placeholder="Search"
+                aria-label="Search templates"
+                className="h-7 rounded-full pl-7 md:text-xs"
+                onChange={(event) => setQuery(event.target.value)}
+                // The list sits inside the meal form: Enter here would save
+                // the meal it holds rather than search.
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.preventDefault();
+                }}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="ml-auto shrink-0"
+              aria-expanded={managing}
+              onClick={() => setManaging((current) => !current)}
+            >
+              {managing ? "Done" : "Manage templates"}
+            </Button>
+          </>
         ) : null}
       </div>
       {listError ? (
         <p role="alert" className="text-sm text-destructive">{listError}</p>
       ) : null}
+      {query.trim() && shown.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No template matches &ldquo;{query.trim()}&rdquo;.</p>
+      ) : null}
       {managing ? null : (
-        // One row that scrolls sideways: tap a meal to fill the form. Saving,
-        // editing and removing are under Manage, out of the way of logging.
-        <div role="group" aria-label="Fill from a template" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 scrollbar-none">
-          {offers.map(({ athlete, offer }) => {
+        // Wraps onto as many rows as it needs, up to three and a sliver of a
+        // fourth (8rem less the padding, for 30px buttons and 6px gaps), then
+        // scrolls down: tap a meal to fill the form. Saving, editing and
+        // removing are under Manage, out of the way of logging.
+        <div role="group" aria-label="Fill from a template" className="-m-1 flex max-h-32 flex-wrap gap-1.5 overflow-y-auto p-1 scrollbar-thin">
+          {shown.map(({ athlete, offer }) => {
             const summary = [templateDescription(offer.items), optionLine(offer.items)].filter(Boolean).join(" · ");
             return (
               <button
@@ -472,7 +510,7 @@ export const MealTemplateList = memo(function MealTemplateList({
           {formLabel}
         </Button>
       ) : null}
-      {managing ? groups.map((group) => (
+      {managing ? found.map((group) => (
         <div key={group.athlete} className="space-y-1.5">
           {groups.length > 1 ? (
             <p className="text-xs font-medium" style={{ color: ATHLETES[group.athlete].ink }}>

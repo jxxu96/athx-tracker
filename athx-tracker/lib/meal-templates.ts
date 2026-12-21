@@ -251,3 +251,22 @@ export function mealOffers(templates: MealTemplate[], meals: Meal[], today: stri
   }
   return [...saved, ...repeated];
 }
+
+/** Lower case with accents off, so "Café" is found by "cafe". */
+function searchText(text: string) {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+/**
+ * The offers whose name or items hold every word of the query, in the order
+ * given. Items slid to zero count, since they are still part of the template.
+ * A blank query keeps them all.
+ */
+export function searchOffers<T extends Pick<MealOffer, "name" | "items">>(offers: T[], query: string): T[] {
+  const words = searchText(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return offers;
+  return offers.filter((offer) => {
+    const text = searchText([offer.name, ...offer.items.map((item) => item.name)].join("\n"));
+    return words.every((word) => text.includes(word));
+  });
+}

@@ -1091,3 +1091,88 @@ test("Save meal stays in reach at the top of the form, for one of you or for bot
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(save).toBeInViewport();
 });
+
+test("the templates wrap onto three rows, scroll past that, and a search narrows them", async ({ page }) => {
+  type Settings = { settings: Record<string, unknown>; revision: number };
+  const settings = () => page.request.get("/api/settings").then((response) => response.json()) as Promise<Settings>;
+  const write = async (hippos: unknown[]) => {
+    const current = await settings();
+    const written = await page.request.put("/api/settings", {
+      data: { revision: current.revision, settings: { ...current.settings, mealTemplates: { hippos, gators: [] } } },
+    });
+    expect(written.ok()).toBe(true);
+  };
+  const template = (name: string, items: { name: string; grams: number }[]) => ({
+    id: crypto.randomUUID(),
+    name,
+    meal: "Lunch",
+    items,
+    macros: { calories: 500, protein: 30, carbs: 50, fat: 15, alcohol: 0, fiber: 0 },
+    assumptions: "",
+    sourceKey: "",
+  });
+  const fillers = Array.from({ length: 20 }, (_, index) =>
+    template(`Lunch plate ${index + 1}`, [{ name: "potatoes", grams: 200 }]));
+  try {
+    await write([template("Kohlrabi bowl", [{ name: "kohlrabi", grams: 150 }, { name: "black rice", grams: 200 }]), ...fillers]);
+    await page.reload();
+    await page.getByRole("button", { name: "Meal", exact: true }).click();
+    await loggingFor(page, "Hippos").click();
+
+    const row = page.getByRole("group", { name: "Fill from a template" });
+    // Other specs' repeated meals may be offered too, so only these are counted.
+    const plates = row.getByRole("button", { name: /^Hippos: Lunch plate / });
+    const bowl = row.getByRole("button", { name: "Hippos: Kohlrabi bowl" });
+    await expect(plates).toHaveCount(20);
+    await expect(bowl).toBeVisible();
+    const layout = await row.evaluate((element) => ({
+      rows: new Set([...element.querySelectorAll("button")].map((button) => (button as HTMLElement).offsetTop)).size,
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+    }));
+    // More than three rows' worth: it wraps, shows three and a sliver, and scrolls.
+    expect(layout.rows).toBeGreaterThan(3);
+    expect(layout.clientHeight).toBeLessThanOrEqual(128);
+    expect(layout.scrollHeight).toBeGreaterThan(layout.clientHeight);
+
+    const search = page.getByRole("searchbox", { name: "Search templates" });
+    // Enter searches; it does not log the meal the form holds.
+    let saves = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/records") saves += 1;
+    });
+    await bowl.click();
+    await expect(page.getByLabel("Meal", { exact: true })).toHaveValue("Kohlrabi bowl");
+    await search.fill("kohlrabi");
+    await search.press("Enter");
+    await page.waitForTimeout(500);
+    expect(saves).toBe(0);
+    await expect(page.getByLabel("Meal", { exact: true })).toHaveValue("Kohlrabi bowl");
+
+    // By an item, not only the name.
+    await search.fill("black rice");
+    await expect(bowl).toBeVisible();
+    await expect(plates).toHaveCount(0);
+    // Saving the form as a template stays offered while searching; filled
+    // from the bowl, it updates that one.
+    await expect(row.getByRole("button", { name: "Update this template" })).toBeVisible();
+
+    await search.fill("plate 1");
+    await expect(plates).toHaveCount(11);
+    await expect(bowl).toHaveCount(0);
+
+    await search.fill("durian");
+    await expect(row.getByRole("button", { name: /^Hippos: / })).toHaveCount(0);
+    await expect(page.getByText("No template matches “durian”.")).toBeVisible();
+
+    // The full list under Manage follows the same search.
+    await search.fill("kohlrabi");
+    await page.getByRole("button", { name: "Manage templates" }).click();
+    await expect(page.getByRole("button", { name: "Edit Kohlrabi bowl" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Edit Lunch plate/ })).toHaveCount(0);
+    await search.fill("");
+    await expect(page.getByRole("button", { name: /^Edit Lunch plate/ })).toHaveCount(20);
+  } finally {
+    await write([]);
+  }
+});
