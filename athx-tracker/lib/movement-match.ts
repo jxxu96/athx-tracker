@@ -1,5 +1,6 @@
 import { METCON, isDistanceUnit, type Workout } from "./domain.ts";
 import { EXERCISES } from "./exercises.ts";
+import { splitStationLifts, type AlignedDraft } from "./lift-stations.ts";
 import type { WorkoutDraft } from "./workout-draft.ts";
 
 /**
@@ -383,10 +384,10 @@ function settle(
 
 /**
  * Rewrite lift and station names onto the list. A MetCon with no stations of
- * its own becomes the ATHX circuit. Anything too far from the list stays, and
- * the notes say so.
+ * its own becomes the ATHX circuit, and an ATHX station described as a lift
+ * becomes a station. Anything too far from the list stays, and the notes say so.
  */
-export function alignWorkoutDraft(draft: WorkoutDraft): WorkoutDraft {
+export function alignWorkoutDraft(draft: WorkoutDraft): AlignedDraft {
   const asked = new Set<Workout["category"]>();
   const notes: string[] = [];
   const customSession = draft.category === "Other" ? sessionOf(draft.customCategory) : null;
@@ -425,7 +426,10 @@ export function alignWorkoutDraft(draft: WorkoutDraft): WorkoutDraft {
 
   // Session phrases no longer name YTW. A draft category cannot be one either.
   const hinted = customSession === "YTW" ? null : customSession;
-  const category = settle(hinted ?? draft.category, lifts.length, stations, asked);
+  const settled = settle(hinted ?? draft.category, lifts.length, stations, asked);
+  const split = splitStationLifts(lifts);
+  // Strength shows no stations. Every other type that had lifts does.
+  const category = settled === "Strength" && split.stations.length > 0 ? "Mixed" : settled;
   let customCategory = draft.customCategory;
   if (category !== "Other") customCategory = "";
   else if (customCategory.trim() && !alreadyCalledOut(draft, customCategory))
@@ -438,7 +442,7 @@ export function alignWorkoutDraft(draft: WorkoutDraft): WorkoutDraft {
     category,
     customCategory,
     notes: combined.slice(0, 2000),
-    lifts,
-    stations,
+    lifts: split.lifts,
+    stations: [...stations, ...split.stations],
   };
 }

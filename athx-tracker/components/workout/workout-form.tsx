@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Plus, Sparkles, X } from "lucide-react";
 import { DayButtons, Field } from "@/components/form-controls";
 import { WorkoutDictation } from "@/components/workout/workout-dictation";
-import { DEFAULT_SETS, defaultReps, stationUnit } from "@/lib/exercises";
+import { DEFAULT_SETS, LIFTS, defaultReps, stationUnit } from "@/lib/exercises";
 import { lastLift, type LastLift } from "@/lib/last-lift";
+import type { AlignedDraft } from "@/lib/lift-stations";
 import { alignWorkoutDraft } from "@/lib/movement-match";
 import { draftBodyweights, workoutDraftSchema, type WorkoutDraft } from "@/lib/workout-draft";
 import {
@@ -69,7 +70,9 @@ import {
   entriesFor,
   entriesForBoth,
   exerciseName,
+  fitLift,
   fitPicker,
+  liftChoice,
   listedFor,
   loadable,
   loadBoxOf,
@@ -258,11 +261,11 @@ export function WorkoutForm({
     },
   );
   const [lifts, setLifts] = useState<LiftRow[]>(() => {
-    if (Array.isArray(from?.lifts) && from.lifts.length > 0) return from.lifts as LiftRow[];
+    if (Array.isArray(from?.lifts) && from.lifts.length > 0) return (from.lifts as LiftRow[]).map(fitLift);
     if (!editing || !editSide || editing.lifts.length === 0) return [blankLift()];
     return editing.lifts.map((lift) => ({
       ...blankLift(),
-      ...toChoice(lift.name),
+      ...liftChoice(lift.name),
       [editSide]: {
         kg: loadBoxOf(lift.kg, weightUnit),
         sets: boxOf(lift.sets ?? 1),
@@ -356,8 +359,10 @@ export function WorkoutForm({
       const time = (value: number | null) => value === null || value === 0 ? "" : formatTime(value);
       const load = (value: number | null) => value === null ? "" : displayLoad(value, unit);
       // A matched ATHX station is the circuit's own row, including the standard
-      // load when the description never named one.
-      const asCircuit = (station: WorkoutDraft["stations"][number]) => {
+      // load when the description never named one. One described as a lift is
+      // work of its own, not the circuit's.
+      const asCircuit = (station: AlignedDraft["stations"][number]) => {
+        if (station.fromLift) return false;
         const circuit = METCON.find((item) => item.name === station.name);
         return Boolean(circuit) && station.block === "metcon" && circuit?.unit === station.unit;
       };
@@ -411,7 +416,7 @@ export function WorkoutForm({
       setStations(nextStations);
       setEntries({ hippos: nextEntries("hippos"), gators: nextEntries("gators") });
       setLifts(draft.lifts.length ? draft.lifts.map(lift => ({
-        ...toChoice(lift.name), hippos: nextLiftSide("hippos", lift), gators: nextLiftSide("gators", lift),
+        ...liftChoice(lift.name), hippos: nextLiftSide("hippos", lift), gators: nextLiftSide("gators", lift),
       })) : [blankLift()]);
       setElapsed({
         hippos: columns.includes("hippos") ? time(draft.elapsed.hippos) : "",
@@ -1552,6 +1557,7 @@ export function WorkoutForm({
                   <div className="flex-1">
                     <ExercisePicker
                       label="Lift"
+                      groups={LIFTS}
                       choice={lift.name}
                       custom={lift.custom}
                       onChoice={(value) => chooseLift(index, value)}

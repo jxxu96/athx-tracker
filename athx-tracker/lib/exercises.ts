@@ -17,9 +17,8 @@ const DEFAULT_REPS: Record<string, number> = {
 export const defaultReps = (name: string) => DEFAULT_REPS[name] ?? 5;
 
 const ATHX_STATIONS = {
-  // Named exactly as the MetCon stations name them, so a lift and a station
-  // read the same in the log. Opening and closing row stay distinct; Row is
-  // the plain erg when it was not one of those two.
+  // Named exactly as the circuit names them. Opening and closing row stay
+  // distinct; Row is the plain erg when it was not one of those two.
   group: "ATHX stations",
   items: [
     "Opening row",
@@ -49,7 +48,10 @@ export function stationUnit(name: string): VolumeUnit {
   return METCON.find((station) => station.name === name)?.unit ?? "reps";
 }
 
-/** Picking beats typing on a phone, with a way out for anything not listed. */
+/**
+ * Every movement the app knows by name: what a description is matched to and
+ * what endurance work is picked from. A lift is picked from LIFTS.
+ */
 export const EXERCISES: { group: string; items: string[] }[] = [
   {
     // The lifts the programme is built around, first because they are typed most.
@@ -104,3 +106,10 @@ export const EXERCISES: { group: string; items: string[] }[] = [
     items: ["Bike erg", "Ski erg", "Run", "Burpee"],
   },
 ];
+
+/**
+ * What a lift is picked from: everything but the ATHX stations, which are
+ * logged as MetCon stations alone, where a time is optional. Picking beats
+ * typing on a phone, with Other for anything not listed.
+ */
+export const LIFTS = EXERCISES.filter((group) => group !== ATHX_STATIONS);

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PASSPHRASE } from "../playwright.config.ts";
 import { DEFAULT_SETTINGS, type Workout } from "../lib/domain.ts";
+import { LIFTS } from "../lib/exercises.ts";
 
 const blank = { kg: null, sets: null, reps: null };
 const draft = {
@@ -431,4 +432,59 @@ test("AI workout form fits a phone screen", async ({ page }) => {
   await expect(page.getByLabel("Session", { exact: true })).toHaveValue(draft.title);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/workout-ai-mobile.png", fullPage: true });
+});
+
+test("an ATHX station is not on the lift list, and one described as a lift fills a MetCon station", async ({ page }) => {
+  const lb = 0.45359237;
+  await page.getByLabel("Type", { exact: true }).selectOption("Mixed");
+  const offered = await lifts(page).getByLabel("Lift", { exact: true }).locator("option").evaluateAll((options) =>
+    options.map((option) => (option as HTMLOptionElement).value));
+  expect(offered).toEqual(["", ...LIFTS.flatMap((group) => group.items), "Other"]);
+  expect(offered).not.toContain("DB bench press");
+
+  await page.route("**/api/workout-draft", route => route.fulfill({ json: { draft: {
+    ...draft, elapsed: { hippos: null, gators: null },
+    lifts: [...draft.lifts, { name: "DB bench press",
+      hippos: { kg: 35 * lb, sets: 3, reps: 10 }, gators: { kg: 50 * lb, sets: 3, reps: 8 } }],
+  } } }));
+  await page.getByLabel("Workout description").fill("Deadlifts, then DB bench: Hippos 3x10 at 35, Gators 3x8 at 50");
+  await fill(page).click();
+  await expect(page.getByLabel("Type", { exact: true })).toHaveValue("Mixed");
+  await expect(lifts(page).getByLabel("Lift", { exact: true })).toHaveValue("Deadlift");
+  await expect(stations(page).getByLabel("Station", { exact: true })).toHaveValue("DB bench press");
+  await expect(page.getByLabel("Done (reps)").first()).toHaveValue("30");
+  await expect(page.getByLabel("Gators DB bench press load")).toHaveValue("50");
+  // The time is optional: Hippos gives one, Gators does not.
+  await stations(page).getByLabel("Time", { exact: true }).first().fill("400");
+  await page.getByRole("button", { name: "Save session", exact: true }).click();
+  await expect.poll(async () => (await saved(page)).length).toBe(2);
+  const records = await saved(page);
+  expect(records.find(w => w.athlete === "hippos")?.segments).toEqual([
+    { name: "DB bench press", unit: "reps", completed: 30, target: 30, seconds: 240, block: "metcon", kg: 35 * lb }]);
+  // Three sets of eight are the whole of it, not 24 of Hippos's 30.
+  expect(records.find(w => w.athlete === "gators")?.segments).toEqual([
+    { name: "DB bench press", unit: "reps", completed: 24, target: 24, seconds: 0, block: "metcon", kg: 50 * lb }]);
+});
+
+test("an ATHX station saved as a lift before they were stations alone survives an edit", async ({ page }) => {
+  const lift = { name: "DB bench press", kg: 20, sets: 3, reps: 10 };
+  await page.evaluate(async (lift) => {
+    await fetch("/api/records", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: "5c1d7e3a-2b4f-4a6c-9d8e-7f0a1b2c3d44", kind: "workout", athlete: "gators", day: "2026-10-20",
+        title: "Old bench", category: "Strength", customCategory: "", seconds: 0, notes: "", segments: [],
+        fatigue: 10, transition: 0, goal: null, context: "solo", lifts: [lift],
+      }),
+    });
+  }, lift);
+  await page.reload();
+  await page.getByRole("button", { name: "Log", exact: true }).click();
+  await page.getByLabel("Edit entry").first().click();
+  await expect(lifts(page).getByLabel("Lift", { exact: true })).toHaveValue("Other");
+  await expect(lifts(page).getByLabel("Name it")).toHaveValue("DB bench press");
+  await page.getByLabel("Session", { exact: true }).fill("Bench");
+  await page.getByRole("button", { name: "Update session", exact: true }).click();
+  await expect.poll(async () => (await saved(page))[0].title).toBe("Bench");
+  expect((await saved(page))[0].lifts).toEqual([lift]);
 });

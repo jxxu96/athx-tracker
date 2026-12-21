@@ -56,7 +56,10 @@
   **+ Endurance** a run or erg, alongside lifts. A station is picked from the
   ATHX stations alone, not the lifts, with Other… for anything unlisted, and
   starts at its own unit: calories for a row, metres for the carry, reps for
-  the rest (`stationUnit` in `lib/exercises.ts`). Only the circuit's stations
+  the rest (`stationUnit` in `lib/exercises.ts`). The ATHX stations are
+  stations alone, not on the lift list (`LIFTS`), so each has one place to go,
+  with or without a time. One saved as a lift before that stays a lift, and
+  opens under Other with its name. Only the circuit's stations
   have a target. A station you add has none: what you did there is the whole
   of it, and an athlete who left it blank has nothing saved for it, which in
   pairs is how one of you takes a station the other did not. A time or load
@@ -112,8 +115,12 @@
   if left: a weight never said is unweighted. Lifts, workouts
   and MetCons are matched to the names already in the list, including typos and
   loose phrasing. A name that is not one of those is kept as typed and called
-  out in the notes. AI also fills **Calories burned** for each athlete: a
-  burn the description states, from a watch or a machine, as stated (a 40 cal
+  out in the notes. An ATHX station described in sets and reps is filled as a
+  MetCon station of all its reps, one for each weight used, and makes a
+  Strength session Mixed: `DB bench 3x10 at 50 lb` is 30 reps at 50 lb
+  (`splitStationLifts` in `lib/lift-stations.ts`). One with a failed set stays
+  a lift, since only a lift's set has the failed box. AI also fills
+  **Calories burned** for each athlete: a burn the description states, from a watch or a machine, as stated (a 40 cal
   row is that station's work, not the session's burn); otherwise worked out
   from the activities, their effort and minutes, and that athlete's weight on
   the session's day (`draftBodyweights` in `lib/workout-draft.ts`), with

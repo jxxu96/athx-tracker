@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/native-select";
 import { athleteOutline } from "@/lib/athlete-outline";
 import { ATHLETES, type DistanceUnit, type Segment } from "@/lib/domain";
-import { EXERCISES } from "@/lib/exercises";
 import { OTHER, type Format, type Groups } from "./form-model";
 
 const DISTANCE_CHOICES: readonly { value: DistanceUnit; name: string }[] = [
@@ -51,7 +50,7 @@ export function ExercisePicker({
   label,
   choice,
   custom,
-  groups = EXERCISES,
+  groups,
   onChoice,
   onCustom,
 }: {
@@ -59,7 +58,7 @@ export function ExercisePicker({
   choice: string;
   custom: string;
   /** What the list offers. Other follows it, for anything it lacks. */
-  groups?: Groups;
+  groups: Groups;
   onChoice: (value: string) => void;
   onCustom: (value: string) => void;
 }) {
