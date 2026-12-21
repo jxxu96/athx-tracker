@@ -460,7 +460,7 @@ test("an ATHX station is not on the lift list, and one described as a lift fills
   await expect.poll(async () => (await saved(page)).length).toBe(2);
   const records = await saved(page);
   expect(records.find(w => w.athlete === "hippos")?.segments).toEqual([
-    { name: "DB bench press", unit: "reps", completed: 30, target: 30, seconds: 240, block: "metcon", kg: 35 * lb }]);
+    { name: "DB bench press", unit: "reps", completed: 30, target: 30, seconds: 240, block: "metcon", kg: 35 * lb, standalone: true }]);
   // Three sets of eight are the whole of it, not 24 of Hippos's 30.
   expect(records.find(w => w.athlete === "gators")?.segments).toEqual([
     { name: "DB bench press", unit: "reps", completed: 24, target: 24, seconds: 0, block: "metcon", kg: 50 * lb }]);
@@ -487,4 +487,37 @@ test("an ATHX station saved as a lift before they were stations alone survives a
   await page.getByRole("button", { name: "Update session", exact: true }).click();
   await expect.poll(async () => (await saved(page))[0].title).toBe("Bench");
   expect((await saved(page))[0].lifts).toEqual([lift]);
+});
+
+test("a station done on its own at the circuit's reps is still its own when edited", async ({ page }) => {
+  await selection(page, "Gators").click();
+  await page.route("**/api/workout-draft", route => route.fulfill({ json: { draft: {
+    ...draft, elapsed: { hippos: null, gators: null },
+    lifts: [{ name: "DB bench press", hippos: blank, gators: { kg: 20, sets: 3, reps: 10 } }],
+  } } }));
+  await page.getByLabel("Workout description").fill("DB bench 3x10 at 20 kg");
+  await fill(page).click();
+  await expect(page.getByLabel("Done (reps)")).toHaveValue("30");
+  await page.getByRole("button", { name: "Save session", exact: true }).click();
+  await expect.poll(async () => (await saved(page)).length).toBe(1);
+  // Three sets of ten are the circuit's 30, so what tells them apart is saved.
+  const work = { name: "DB bench press", unit: "reps", seconds: 0, block: "metcon", kg: 20 };
+  expect((await saved(page))[0].segments).toEqual([{ ...work, completed: 30, target: 30, standalone: true }]);
+
+  // Corrected either way, it has no 30 to fall short of or go past.
+  for (const reps of [24, 36]) {
+    await page.getByRole("button", { name: "Log", exact: true }).click();
+    await page.getByLabel("Edit entry").first().click();
+    await expect(stations(page).getByLabel("Station", { exact: true })).toHaveValue("DB bench press");
+    await page.getByLabel("Done (reps)").fill(String(reps));
+    await page.getByRole("button", { name: "Update session", exact: true }).click();
+    await expect.poll(async () => (await saved(page))[0].segments).toEqual([{ ...work, completed: reps, target: reps }]);
+    if (reps === 24) {
+      await page.getByRole("button", { name: "Log", exact: true }).click();
+      await page.getByLabel("Edit entry").first().click();
+      await page.getByLabel("Done (reps)").fill("30");
+      await page.getByRole("button", { name: "Update session", exact: true }).click();
+      await expect.poll(async () => (await saved(page))[0].segments[0].standalone).toBe(true);
+    }
+  }
 });

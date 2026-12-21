@@ -59,6 +59,7 @@ import {
   CATEGORIES,
   SAVED_CATEGORIES,
   UNITS,
+  asPrescribed,
   blankEntry,
   blankLift,
   blankLiftSide,
@@ -194,15 +195,12 @@ export function WorkoutForm({
       : editing
       ? editing.segments.map((segment) => {
           const block = segmentBlock(editing, segment);
-          const circuit = METCON.find((station) => station.name === segment.name);
           // Before sessions could mix, every MetCon station was a circuit one.
           const fixed =
-            Boolean(circuit) &&
+            !segment.standalone &&
+            METCON.some((station) => station.name === segment.name) &&
             (editing.category === "MetCon" ||
-              (editing.category === "Mixed" &&
-                block === "metcon" &&
-                circuit?.unit === segment.unit &&
-                circuit?.target === segment.target));
+              (editing.category === "Mixed" && block === "metcon" && asPrescribed(segment)));
           return {
             ...(fixed ? { name: segment.name, custom: "" } : toChoice(segment.name, listedFor(block))),
             unit: segment.unit,
@@ -825,6 +823,7 @@ export function WorkoutForm({
         block: station.block,
       };
       if (kg !== null) segment.kg = kg;
+      if (isMixed && !station.fixed && station.block === "metcon" && asPrescribed(segment)) segment.standalone = true;
       return [segment];
     });
   }

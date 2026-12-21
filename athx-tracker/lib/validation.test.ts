@@ -44,6 +44,11 @@ test("a station may record work without a time", () => {
   );
 });
 
+test("a station may say it was done on its own, and never that it was not", () => {
+  assert.ok(ok(workoutSchema, workout({ category: "Mixed", segments: [station({ standalone: true })] })));
+  assert.ok(!ok(workoutSchema, workout({ category: "Mixed", segments: [station({ standalone: false })] })));
+});
+
 test("a station time still needs work to go with it", () => {
   assert.ok(
     !ok(workoutSchema, workout({ segments: [station({ completed: 0, seconds: 30 })] })),

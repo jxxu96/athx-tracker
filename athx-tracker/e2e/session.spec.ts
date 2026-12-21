@@ -872,7 +872,7 @@ test("a station only one of you did is saved for that one alone", async ({ page 
     (await fetch("/api/records").then((r) => r.json())).records);
   expect(saved).toHaveLength(2);
   expect(saved.find((record) => record.athlete === "hippos")?.segments)
-    .toEqual([{ name: "DB bench press", unit: "reps", completed: 30, target: 30, seconds: 0, block: "metcon", kg: 20 }]);
+    .toEqual([{ name: "DB bench press", unit: "reps", completed: 30, target: 30, seconds: 0, block: "metcon", kg: 20, standalone: true }]);
   expect(saved.find((record) => record.athlete === "gators")?.segments).toEqual([]);
 });
 

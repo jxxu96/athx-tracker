@@ -62,7 +62,9 @@
   opens under Other with its name. Only the circuit's stations
   have a target. A station you add has none: what you did there is the whole
   of it, and an athlete who left it blank has nothing saved for it, which in
-  pairs is how one of you takes a station the other did not. A time or load
+  pairs is how one of you takes a station the other did not. One that comes to
+  the circuit's own figure, such as 30 DB bench reps, is saved as `standalone`,
+  so an edit does not take it for the circuit's. A time or load
   typed there still needs the work done with it. MetCon
   stations take a load per athlete. On a new session the circuit's stations
   start at the standard weight, rounded to the rack (nearest 5 lb, or 2.5 kg),

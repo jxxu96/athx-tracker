@@ -88,6 +88,10 @@ export const SAVED_CATEGORIES = [
 export const circuitStation = (station: Pick<Station, "name" | "fixed">) =>
   station.fixed ? METCON.find((s) => s.name === station.name) : undefined;
 
+/** Whether saved work is just what the circuit asks of one of its stations. */
+export const asPrescribed = (segment: Pick<Segment, "name" | "unit" | "target">) =>
+  METCON.some((s) => s.name === segment.name && s.unit === segment.unit && s.target === segment.target);
+
 /**
  * Whether a station takes a load. A circuit station does when the circuit
  * prescribes one; any other MetCon station may, unless it is counted in
