@@ -26,10 +26,9 @@ async function signIn(page: Page) {
   await expect(page.getByRole("button", { name: "Session", exact: true })).toBeVisible();
 }
 
-/** The estimate and each zone's progress are on Progress, under Race day. */
+/** The estimate and each zone's progress are on Progress, which opens on Race day. */
 async function openRaceDay(page: Page) {
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Progress", exact: true }).click();
-  await page.getByRole("group", { name: "Progress view" }).getByRole("button", { name: "Race day" }).click();
 }
 
 async function log(page: Page, sessions: Session[]) {

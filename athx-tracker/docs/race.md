@@ -2,7 +2,8 @@
 
 ## The race-day estimate
 
-It is on Progress, under **Race day**, with each zone's progress above it;
+It is on Progress, under **Race day**, the view Progress opens on, with each
+zone's progress above it;
 `components/progress/race-estimate.tsx` draws both.
 
 `raceEstimate` in `lib/race.ts` works out what the pair would score in each zone if

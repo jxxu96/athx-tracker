@@ -668,8 +668,8 @@ function BodyweightTrend({
 }
 
 /**
- * Progress's views. Race day is each zone's progress and the race-day
- * estimate, which used to be a box on Today.
+ * Progress's views. It opens on Race day: each zone's progress and the
+ * race-day estimate, which used to be a box on Today.
  */
 const VIEWS = [
   { key: "lifts", name: "Main lifts" },
@@ -702,7 +702,7 @@ export function Progress({
   /** Set when only the recent slice is loaded, which can hide an older benchmark or week. */
   onLoadAll?: () => void;
 }) {
-  const [view, setView] = useState<View>("lifts");
+  const [view, setView] = useState<View>("race");
   const unit = settings.weightUnit ?? "lb";
   // Settings saved before lift targets existed have none stored. Read here,
   // not from the figures, so a target just saved shows before they refresh.
