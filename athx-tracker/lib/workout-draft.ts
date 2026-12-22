@@ -80,3 +80,20 @@ export function draftBodyweights(
   }
   return weights;
 }
+
+/** The browser's saved workout description and the state of its AI fill. */
+export const workoutInputSchema = z.object({
+  description: z.string().trim().min(3).max(4000),
+  athletes: z.array(z.enum(["hippos", "gators"])).min(1).max(2)
+    .refine(sides => new Set(sides).size === sides.length),
+  weightUnit: z.enum(["kg", "lb"]),
+  bodyweightKg: z.object({
+    hippos: z.number().finite().positive().max(500).optional(),
+    gators: z.number().finite().positive().max(500).optional(),
+  }).strict().optional(),
+}).strict();
+export const workoutFillId = z.string().uuid();
+export const workoutFillSchema = workoutInputSchema.extend({ jobId: workoutFillId });
+export type WorkoutInput = z.infer<typeof workoutInputSchema>;
+export type WorkoutFill = z.infer<typeof workoutFillSchema>;
+export type WorkoutFillResult = { draft: WorkoutDraft; provider?: string } | { error: string };

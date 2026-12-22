@@ -93,6 +93,75 @@ test("meal and session run concurrently across tabs and each popup opens its ret
   expect(sessionCalls).toBe(1);
 });
 
+test("a workout fill reconnects after reload and stays with the draft when starting another session", async ({ page }) => {
+  const before = await records(page);
+  const jobIds = new Set<string>();
+  let done = false;
+  let statusChecks = 0;
+  await page.route("**/api/workout-draft", route => {
+    jobIds.add(route.request().postDataJSON().jobId);
+    return route.fulfill(done ? { json: { draft: workout } } : { status: 202, json: { pending: true } });
+  });
+  await page.route("**/api/workout-draft?id=*", route => {
+    expect(jobIds.has(new URL(route.request().url()).searchParams.get("id") ?? "")).toBe(true);
+    if (++statusChecks === 1) return route.fulfill({ status: 503 });
+    return route.fulfill({ json: done ? { draft: workout } : { pending: true } });
+  });
+
+  const description = page.getByLabel("Workout description");
+  const title = page.getByLabel("Session", { exact: true });
+  await section(page, "Session").click();
+  await description.fill("Deadlift 3 x 5 at 60 kg");
+  const accepted = page.waitForResponse(response =>
+    response.url().endsWith("/api/workout-draft") && response.status() === 202);
+  await page.getByRole("button", { name: "Fill workout with AI", exact: true }).click();
+  await accepted;
+  await expect.poll(() => statusChecks).toBeGreaterThanOrEqual(2);
+
+  await page.reload();
+  await section(page, "Session").click();
+  await expect(page.getByRole("button", { name: "Filling workout…" })).toBeDisabled();
+  await expect(description).toHaveValue("Deadlift 3 x 5 at 60 kg");
+
+  await page.getByRole("button", { name: "New session", exact: true }).click();
+  await description.fill("An unrelated session");
+  done = true;
+  await page.getByRole("button", { name: "Open draft: Untitled session" }).click();
+  await expect(title).toHaveValue(workout.title);
+  await expect(description).toHaveValue("Deadlift 3 x 5 at 60 kg");
+  expect(jobIds.size).toBe(1);
+  expect(await records(page)).toEqual(before);
+
+  await page.reload();
+  await section(page, "Session").click();
+  await expect(title).toHaveValue(workout.title);
+  await expect(page.getByRole("button", { name: "Fill workout with AI", exact: true })).toBeEnabled();
+});
+
+test("the workout fill API retains the result of a repeated job ID", async ({ page, request }) => {
+  const id = await page.evaluate(() => crypto.randomUUID());
+  expect((await request.get(`/api/workout-draft?id=${id}`)).status()).toBe(401);
+  const result = await page.evaluate(async jobId => {
+    const submit = () => fetch("/api/workout-draft", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId, description: "Deadlift 3 x 5 at 60 kg", athletes: ["hippos"], weightUnit: "kg" }),
+    });
+    const first = await submit();
+    const lookup = () => fetch(`/api/workout-draft?id=${jobId}`).then(r => r.json());
+    let result = await lookup();
+    for (let i = 0; i < 40 && result.pending; i++) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      result = await lookup();
+    }
+    // The test gateway is unreachable. The failure is saved like a filled draft
+    // and resubmitting this ID gets the stored answer.
+    return { status: first.status, result, repeated: await submit().then(r => r.json()) };
+  }, id);
+  expect(result.status).toBe(202);
+  expect(result.result.error).toContain("The estimator did not answer");
+  expect(result.repeated).toEqual(result.result);
+});
+
 test("leaving Session stops dictation while keeping its words", async ({ page }) => {
   await page.addInitScript(() => {
     class Recognition {
@@ -148,7 +217,7 @@ for (const kind of ["Meal", "Session"] as const) {
     const pending = gate();
     await page.route(endpoint, async route => {
       await pending.waiting;
-      await route.fulfill({ status: 503, json: { error: "Estimator unavailable" } });
+      await route.fulfill({ status: isMeal ? 503 : 200, json: { error: "Estimator unavailable" } });
     });
     await section(page, kind).click();
     await page.getByLabel(description).fill("Keep this description for retry");

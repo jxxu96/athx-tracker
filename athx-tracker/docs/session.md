@@ -91,6 +91,10 @@
   so 2530 reads 25:30 (`typedClock` in `lib/domain.ts`).
   **Describe your workout** accepts typed text or browser dictation and uses the
   same subscription-backed estimator as meals to fill an editable draft.
+  **Fill workout with AI** saves the draft on this device and sends the fill
+  to the server. You can change sections, reload, or close the journal while
+  it runs. Reopen the session or find it in **Drafts** to review the filled
+  fields and save the session.
   Numbers joined by x read by position, in the order the athlete writes them.
   Hippos writes **reps x weight** for two (`5x165` is 5 reps at 165, one set)
   and **sets x reps x weight** for three (`3x5x135` is 3 sets of 5 at 135).

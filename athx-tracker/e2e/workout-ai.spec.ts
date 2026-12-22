@@ -37,6 +37,7 @@ test.beforeEach(async ({ page }) => {
 test("typed workout fills both columns, keeps sets x reps and exact pounds, and saves only on request", async ({ page }) => {
   await page.route("**/api/workout-draft", async route => {
     expect(route.request().postDataJSON()).toEqual({
+      jobId: expect.any(String),
       description: "Hippos deadlift 1 x 2 at 185 lb; Gators 3 x 8 at 95 lb", athletes: ["hippos", "gators"], weightUnit: "lb",
       // No weight is known, which still asks for a burn: a watch's figure needs none.
       bodyweightKg: {},
@@ -275,7 +276,7 @@ test("AI failure preserves the description and existing workout fields", async (
   await page.getByLabel("Session", { exact: true }).fill("My existing workout");
   await page.getByLabel("Hippos elapsed time").fill("25:00");
   await page.getByLabel("Workout description").fill("Deadlift 1 x 2 at 185 lb");
-  await page.route("**/api/workout-draft", route => route.fulfill({ status: 503, json: { error: "Estimator unavailable" } }));
+  await page.route("**/api/workout-draft", route => route.fulfill({ json: { error: "Estimator unavailable" } }));
   await fill(page).click();
   await expect(page.locator("form").getByRole("alert")).toHaveText("Estimator unavailable");
   await expect(page.getByLabel("Workout description")).toHaveValue("Deadlift 1 x 2 at 185 lb");
