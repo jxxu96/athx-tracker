@@ -48,9 +48,10 @@ test("the days to go are a chip in the header, read out in full", async ({ page 
   await expect(page.locator("main section").first().getByRole("heading", { name: "Fuel" })).toBeVisible();
 });
 
-test("the running order, sessions and requests open folded, and the race is on Progress", async ({ page }) => {
+test("the running order opens in full, sessions and requests folded, and the race is on Progress", async ({ page }) => {
   await signIn(page);
-  for (const name of ["ATHX Lite running order", "Sessions", "Requests"])
+  await expect(page.getByRole("button", { name: "Collapse ATHX Lite running order" })).toHaveAttribute("aria-expanded", "true");
+  for (const name of ["Sessions", "Requests"])
     await expect(page.getByRole("button", { name: `Expand ${name}` })).toHaveAttribute("aria-expanded", "false");
   for (const name of ["Fuel", "Energy"])
     await expect(page.getByRole("button", { name: new RegExp(`^(Expand|Collapse) ${name}$`) })).toBeVisible();

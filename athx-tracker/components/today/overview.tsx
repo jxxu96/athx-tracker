@@ -120,8 +120,9 @@ export function Overview({
 
   // The days to go are in the header now. Fuel is what gets checked most, so
   // it leads; Energy folds to a line once both of you have checked in. The
-  // race-day estimate is a Progress view. The running order, sessions and
-  // requests open folded to their line: looked at, not logged in, each day.
+  // race-day estimate is a Progress view. The running order opens in full;
+  // sessions and requests open folded to their line: looked at, not logged in,
+  // each day.
   return (
     <div className="space-y-4">
       <Fuel
@@ -147,7 +148,6 @@ export function Overview({
         title="ATHX Lite running order"
         icon={<ListOrdered className="size-4 text-muted-foreground" />}
         mini={runningOrderLine(seen, today)}
-        defaultOpen={false}
       >
         <RunningOrder seen={seen} week={week} bests={bests} today={today} unit={unit} />
       </Panel>
