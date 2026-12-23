@@ -682,7 +682,7 @@ export function Tracker({
   );
   /** Settings as the server has them, whatever Setup holds: after a restore or a clash. */
   const reloadSettings = useCallback(() => reload(scope), [reload, scope]);
-  const loadAll = useCallback(() => reload("all"), [reload]);
+  const loadAll = useCallback(() => reload("all", { keepSettings: setupDirty.current }), [reload]);
 
   const loadFuelWindow = useCallback(async (from: string, to: string, signal: AbortSignal) => {
     const requestTimeout = timeout(SAVE_TIMEOUT_MS);
@@ -1375,7 +1375,7 @@ export function Tracker({
             outbox={changes}
             total={total}
             loadingAll={refreshing}
-            onLoadAll={scope === "all" ? undefined : loadAll}
+            onLoadAll={complete ? undefined : loadAll}
             onSendNow={() => void catchUp(true)}
             onEdit={(record) => {
               if (record.kind === "meal" || record.kind === "workout") openEdit(record);
