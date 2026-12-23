@@ -22,7 +22,7 @@ test("Log search filters entries and reaches workouts beyond the recent slice", 
     id: randomUUID(), kind: "workout", athlete: "hippos", day: "2026-09-10",
     title: "September strength", category: "Strength", customCategory: "", seconds: 0,
     notes: "", segments: [], fatigue: 10, transition: 0, goal: null, context: "solo",
-    lifts: [{ name: "Deadlift", kg: 100, sets: 3, reps: 5 }],
+    lifts: [{ name: "Offset handle deadlift", kg: 100, sets: 3, reps: 5 }],
   };
   const entries: RecordItem[] = [
     workout,
@@ -52,7 +52,7 @@ test("Log search filters entries and reaches workouts beyond the recent slice", 
     await expect(page.getByText("Açaí bowl", { exact: true })).toBeVisible();
     const older = page.getByRole("button", { name: "Search older entries" });
     await expect(page.getByText(/No connection/)).toBeVisible();
-    await search.fill("hippos DEADLIFT");
+    await search.fill("hippos DEADLIFT offset handle");
     await expect(page.getByText("No matches in entries on this device.")).toBeVisible();
 
     await page.unroute("**/api/records");
@@ -64,7 +64,8 @@ test("Log search filters entries and reaches workouts beyond the recent slice", 
     await page.getByRole("button", { name: "Clear search" }).click();
     await expect(search).toBeEmpty();
     await expect(search).toBeFocused();
-    await expect(page.getByText("Filler lunch", { exact: true }).first()).toBeVisible();
+    await expect(kind).toHaveValue("meal");
+    await expect(page.getByRole("main").getByRole("status")).toHaveText(/^\d+ entries$/);
   } finally {
     db.transaction(() => {
       for (const entry of entries) remove.run(entry.id);
