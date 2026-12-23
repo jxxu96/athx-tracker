@@ -5,10 +5,12 @@
   Weigh-ins and energy check-ins are entries too, corrected where they stand:
   a check-in's level, timing, day and time, its timing following the time
   until one is tapped. It opens with the most
-  recent entries and fetches the rest when asked, and draws a hundred at a time
-  however many are loaded, so a journal years deep neither crosses the network
-  nor reaches the screen all at once. What this phone has not sent yet is marked
-  as waiting; see [Without a connection](offline.md).
+  recent entries and fetches the rest when you search or tap **Load all**.
+  **Search log** matches meal and food names, workout titles, lifts and stations.
+  The entry-type filter still applies. Offline, search covers entries on this
+  device, and **Search older entries** retries when the connection returns.
+  The Log draws a hundred entries at a time. Entries still waiting to send
+  are marked as waiting. See [Without a connection](offline.md).
 - **Setup** — event name and date, weekly session target, each
   athlete's bodyweight, height and birth year, their daily macro targets, their
   lift targets, and food notes. The bodyweight is what makes calories burned

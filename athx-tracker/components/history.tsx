@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { BatteryMedium, CloudOff, Pencil, Scale, Soup, Trash2, Weight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BatteryMedium, CloudOff, Pencil, Scale, Search, Soup, Trash2, Weight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Choice, DayButtons, Field } from "@/components/form-controls";
@@ -42,6 +42,24 @@ import type { OutboxEntry } from "@/lib/outbox";
 
 /** Entries drawn at once. More arrive on request, rather than all at once. */
 const PAGE = 100;
+
+const normalizeSearch = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function searchableText(record: Exclude<RecordItem, FeatureRequest>) {
+  const fields = [ATHLETES[record.athlete].name];
+  if (record.kind === "meal") {
+    fields.push(record.name, record.meal, ...(record.items ?? []).map((item) => item.name));
+  } else if (record.kind === "workout") {
+    fields.push(
+      record.title, categoryName(record), record.notes,
+      ...record.lifts.map((lift) => lift.name),
+      ...record.segments.map((segment) => segment.name),
+    );
+  } else {
+    fields.push(record.kind === "energy" ? `Energy ${timingOf(record) ?? ""}` : "Weigh-in");
+  }
+  return normalizeSearch(fields.join(" "));
+}
 
 /**
  * A weigh-in edited where it stands. The weight, the day and the time are all
@@ -230,18 +248,44 @@ export function History({
     outbox.find((entry) => entry.op === "save" && entry.record.id === id);
 
   const [kind, setKind] = useState<"all" | RecordItem["kind"]>("all");
+  const [query, setQuery] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const requestedOlder = useRef(false);
   const [editing, setEditing] = useState("");
   const [pending, setPending] = useState("");
   const [busy, setBusy] = useState("");
   const [shown, setShown] = useState(PAGE);
+  const terms = normalizeSearch(query).trim().split(/\s+/).filter(Boolean);
+  const searching = terms.length > 0;
+  const searchingOlder = Boolean(searching && onLoadAll && loadingAll);
+
+  // Search the records already here as you type. If the journal opened with
+  // its recent slice, ask for the rest once, with a button to retry if offline.
+  useEffect(() => {
+    if (!searching || !onLoadAll || loadingAll || requestedOlder.current) return;
+    const timer = window.setTimeout(() => {
+      requestedOlder.current = true;
+      onLoadAll();
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searching, loadingAll, onLoadAll]);
+
+  function changeQuery(value: string) {
+    if (!value.trim()) requestedOlder.current = false;
+    setQuery(value);
+    setShown(PAGE);
+  }
 
   // Requests are the idea log on Today. They are not sessions, meals or
   // check-ins, so the Log does not list them among those.
   const matching = records.filter(
-    (record): record is Exclude<RecordItem, FeatureRequest> =>
-      !isRequest(record) &&
-      (athlete === "all" || record.athlete === athlete) &&
-      (kind === "all" || record.kind === kind),
+    (record): record is Exclude<RecordItem, FeatureRequest> => {
+      if (isRequest(record) || (athlete !== "all" && record.athlete !== athlete) ||
+          (kind !== "all" && kind !== record.kind)) return false;
+      if (!searching) return true;
+      const text = searchableText(record);
+      return terms.every((term) => text.includes(term));
+    },
   );
 
   // Each entry is about twenty elements, so the whole journal on screen at once
@@ -263,19 +307,24 @@ export function History({
 
   return (
     <div className="space-y-4 pb-4">
-      {onLoadAll && total > records.length ? (
+      {onLoadAll ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/60 p-3">
           <p className="text-xs text-muted-foreground">
-            Showing the most recent {records.length} of {total} entries.
+            {searching
+              ? loadingAll ? "Searching older entries…" : "Searching entries on this device."
+              : `Showing the most recent ${records.length} of ${total} entries.`}
           </p>
           <Button
             type="button"
             variant="outline"
             size="xs"
             disabled={loadingAll}
-            onClick={onLoadAll}
+            onClick={() => {
+              requestedOlder.current = true;
+              onLoadAll();
+            }}
           >
-            {loadingAll ? "Loading…" : "Load all"}
+            {loadingAll ? "Loading…" : searching ? "Search older entries" : "Load all"}
           </Button>
         </div>
       ) : null}
@@ -293,9 +342,38 @@ export function History({
           ) : null}
         </div>
       ) : null}
+      <div className="relative">
+        <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          ref={searchInput}
+          type="search"
+          aria-label="Search log"
+          placeholder="Search meals, sessions, lifts…"
+          value={query}
+          onChange={(event) => changeQuery(event.target.value)}
+          className="h-11 pr-11 pl-9 [&::-webkit-search-cancel-button]:hidden"
+        />
+        {query ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Clear search"
+            className="absolute top-0 right-0 size-11 text-muted-foreground"
+            onClick={() => {
+              changeQuery("");
+              searchInput.current?.focus();
+            }}
+          >
+            <X />
+          </Button>
+        ) : null}
+      </div>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
-          {matching.length} entr{matching.length === 1 ? "y" : "ies"}
+        <p role="status" className="text-xs text-muted-foreground">
+          {searchingOlder ? "Searching…" : searching
+            ? `${matching.length} result${matching.length === 1 ? "" : "s"}`
+            : `${matching.length} entr${matching.length === 1 ? "y" : "ies"}`}
         </p>
         <div className="[&>div]:w-auto">
           <NativeSelect
@@ -318,9 +396,11 @@ export function History({
         </div>
       </div>
 
-      {days.length === 0 ? (
+      {days.length === 0 ? searchingOlder ? null : (
         <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">
-          Nothing logged here yet.
+          {searching
+            ? onLoadAll ? "No matches in entries on this device." : "No entries match your search."
+            : "Nothing logged here yet."}
         </p>
       ) : (
         days.map((day) => (
