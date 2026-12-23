@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import Database from "better-sqlite3";
-import { RECENT_LIMIT, type Meal, type RecordItem, type Workout } from "../lib/domain.ts";
+import type { Meal, Workout } from "../lib/domain.ts";
 import { PASSPHRASE } from "../playwright.config.ts";
 
-test.use({ viewport: { width: 390, height: 844 } });
+test.use({ viewport: { width: 390, height: 844 }, actionTimeout: 5000 });
 
 test("Log search filters entries and reaches workouts beyond the recent slice", async ({ page }) => {
   await page.goto("/login");
@@ -14,7 +13,7 @@ test("Log search filters entries and reaches workouts beyond the recent slice", 
   await expect(log).toBeVisible();
 
   const meal: Meal = {
-    id: "", kind: "meal", athlete: "gators", day: "2026-10-28", name: "Açaí bowl",
+    id: randomUUID(), kind: "meal", athlete: "gators", day: "2026-10-28", name: "Açaí bowl",
     meal: "Breakfast", source: "manual", assumptions: "",
     macros: { calories: 250, protein: 10, carbs: 30, fat: 10 },
   };
@@ -24,52 +23,34 @@ test("Log search filters entries and reaches workouts beyond the recent slice", 
     notes: "", segments: [], fatigue: 10, transition: 0, goal: null, context: "solo",
     lifts: [{ name: "Offset handle deadlift", kg: 100, sets: 3, reps: 5 }],
   };
-  const entries: RecordItem[] = [
-    workout,
-    { ...meal, id: randomUUID() },
-    ...Array.from({ length: RECENT_LIMIT }, () => ({
-      ...meal, day: "2026-10-27", name: "Filler lunch", id: randomUUID(),
-    })),
-  ];
+  // Load a small recent slice without adding filler to the suite's shared journal.
+  await page.route(/\/api\/records\?limit=\d+$/, (route) =>
+    route.fulfill({ json: { records: [meal], total: 2 } }));
+  let offline = true;
+  await page.route("**/api/records", (route) => offline
+    ? route.abort("internetdisconnected")
+    : route.fulfill({ json: { records: [meal, workout], total: 2 } }));
+  await page.getByRole("button", { name: "Refresh from the server" }).click();
+  await log.click();
+  await expect(page.getByText("Açaí bowl", { exact: true })).toBeVisible();
+  await expect(page.getByText("September strength", { exact: true })).toHaveCount(0);
 
-  // Seed enough entries to exercise the real recent-record limit.
-  const db = new Database(".playwright/athx-e2e.db", { fileMustExist: true });
-  const insert = db.prepare("INSERT INTO records (id, kind, athlete, day, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)");
-  const remove = db.prepare("DELETE FROM records WHERE id = ?");
-  try {
-    db.transaction(() => {
-      for (const entry of entries) {
-        insert.run(entry.id, entry.kind, entry.athlete, entry.day, JSON.stringify(entry), new Date().toISOString());
-      }
-    })();
-    await page.reload();
-    await log.click();
-    const search = page.getByRole("searchbox", { name: "Search log" });
+  const search = page.getByRole("searchbox", { name: "Search log" });
+  await search.fill("  ACAI  ");
+  await expect(page.getByText("Açaí bowl", { exact: true })).toBeVisible();
+  await expect(page.getByText(/No connection/)).toBeVisible();
+  await search.fill("hippos DEADLIFT offset handle");
+  await expect(page.getByText("No matches in entries on this device.")).toBeVisible();
 
-    // The local search still works when the request for older records fails.
-    await page.route("**/api/records", (route) => route.abort("internetdisconnected"));
-    await search.fill("  ACAI  ");
-    await expect(page.getByText("Açaí bowl", { exact: true })).toBeVisible();
-    const older = page.getByRole("button", { name: "Search older entries" });
-    await expect(page.getByText(/No connection/)).toBeVisible();
-    await search.fill("hippos DEADLIFT offset handle");
-    await expect(page.getByText("No matches in entries on this device.")).toBeVisible();
-
-    await page.unroute("**/api/records");
-    await older.click();
-    await expect(page.getByText("September strength", { exact: true })).toBeVisible();
-    const kind = page.getByLabel("Filter by entry type");
-    await kind.selectOption("meal");
-    await expect(page.getByText("No entries match your search.")).toBeVisible();
-    await page.getByRole("button", { name: "Clear search" }).click();
-    await expect(search).toBeEmpty();
-    await expect(search).toBeFocused();
-    await expect(kind).toHaveValue("meal");
-    await expect(page.getByRole("main").getByRole("status")).toHaveText(/^\d+ entries$/);
-  } finally {
-    db.transaction(() => {
-      for (const entry of entries) remove.run(entry.id);
-    })();
-    db.close();
-  }
+  offline = false;
+  await page.getByRole("button", { name: "Search older entries" }).click();
+  await expect(page.getByText("September strength", { exact: true })).toBeVisible();
+  const kind = page.getByLabel("Filter by entry type");
+  await kind.selectOption("meal");
+  await expect(page.getByText("No entries match your search.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(search).toBeEmpty();
+  await expect(search).toBeFocused();
+  await expect(kind).toHaveValue("meal");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("1 entry");
 });
