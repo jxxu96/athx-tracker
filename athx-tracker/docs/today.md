@@ -65,9 +65,9 @@
   A request deleted on the other phone while this one edits it is not brought
   back: the save says it has been deleted, and it goes from this phone too.
   Tap any box away from its buttons to fold it to one line, such as this
-  week's counts, and see what is under it; tap again to open it. The running
-  order, the sessions and the requests open folded to their line, since they
-  are looked at rather than logged in each day; Fuel and Energy open unfolded.
+  week's counts, and see what is under it; tap again to open it. The sessions
+  and the requests open folded to their line, since they are looked at rather
+  than logged in each day; Fuel, Energy and the running order open unfolded.
   A pointer to Setup, such as "Add them in Setup" under Fuel, opens Setup on
   the field it means (`components/setup-link.tsx`). The days to
   go are a chip at the left of the header, "295 d", and read out in full to a
