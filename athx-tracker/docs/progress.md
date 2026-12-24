@@ -1,8 +1,9 @@
 # Progress
 
 - **Progress** — four views: Main lifts, Race day, ATHX benchmarks and the
-  weekly review. **Main lifts** opens first: the main lifts for each athlete: split jerk, overhead press
-  (push press for Hippos), back squat and deadlift, each at the rep max the
+  weekly review. It opens on Race day. **Main lifts** is, for each athlete,
+  split jerk, overhead press (push press for Hippos), back squat and deadlift,
+  each at the rep max the
   race's Strength asks for: a 1RM for the jerk and the press, which are both
   shoulder to overhead, a 2RM back squat and a 3RM deadlift. Each shows its
   start, latest, best and target, how far is left, and a bar towards the

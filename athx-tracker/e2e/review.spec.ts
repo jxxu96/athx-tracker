@@ -99,7 +99,7 @@ test("new Progress views fit a phone and are accessible in both themes", async (
     await page.getByRole("button", { name: view, exact: true }).click();
     for (const theme of ["Light", "Dark"]) {
       await chooseTheme(page, theme as "Light" | "Dark");
-      // Progress opens on its main lifts again after Setup.
+      // Progress opens on Race day again after Setup.
       await page.getByRole("button", { name: view, exact: true }).click();
       await page.waitForTimeout(500);
       const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();

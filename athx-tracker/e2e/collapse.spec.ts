@@ -57,7 +57,9 @@ test("the running order, sessions and requests open folded, and the race is on P
   await expect(page.getByRole("heading", { name: "Race-day estimate" })).toHaveCount(0);
 
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Progress", exact: true }).click();
-  await page.getByRole("group", { name: "Progress view" }).getByRole("button", { name: "Race day" }).click();
+  // Race day is the view Progress opens on.
+  await expect(page.getByRole("group", { name: "Progress view" }).getByRole("button", { name: "Race day" }))
+    .toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Race-day estimate" })).toBeVisible();
   await expect(page.getByRole("group", { name: "Strength progress" })).toBeVisible();
 });

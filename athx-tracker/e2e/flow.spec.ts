@@ -326,6 +326,7 @@ test("Progress draws bodyweight, a lift week by week, and protein against the ta
     });
     await page.reload();
     await nav(page, "Progress");
+    await page.getByRole("button", { name: "Main lifts", exact: true }).click();
     const card = page.locator("section", { has: page.getByRole("heading", { name: "Hippos" }) });
     await expect(card.getByText(/7-day average \d/)).toBeVisible();
     await expect(card.getByText("Best 3RM each week")).toBeVisible();

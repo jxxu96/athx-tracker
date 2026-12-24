@@ -40,6 +40,11 @@ test.describe("signed in", () => {
     test(`the ${tab} tab is usable without sight`, async ({ page }) => {
       await page.getByRole("button", { name: tab, exact: true }).click();
       await audit(page, tab);
+      // Progress opens on Race day; its main lifts are audited too.
+      if (tab === "Progress") {
+        await page.getByRole("button", { name: "Main lifts", exact: true }).click();
+        await audit(page, `${tab}, main lifts`);
+      }
     });
   }
 

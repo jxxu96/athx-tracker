@@ -51,10 +51,18 @@ async function reopen(page: Page) {
     .toBe(now);
 }
 
-const openProgress = (page: Page) =>
-  page.getByRole("navigation", { name: "Sections" })
+const chooseLifts = (page: Page) =>
+  page.getByRole("group", { name: "Progress view" })
+    .getByRole("button", { name: "Main lifts", exact: true })
+    .click();
+
+/** Progress opens on Race day; these specs read its main lifts. */
+async function openLifts(page: Page) {
+  await page.getByRole("navigation", { name: "Sections" })
     .getByRole("button", { name: "Progress", exact: true })
     .click();
+  await chooseLifts(page);
+}
 
 test.beforeEach(async ({ page }) => {
   await signIn(page);
@@ -95,7 +103,7 @@ test("each main lift shows its start, latest, best and target, at the race's rep
     { athlete: "gators", day: "2026-05-04", lifts: [{ name: "Split jerk", kg: kg(150), sets: 4, reps: 2 }] },
   ]);
   await page.reload();
-  await openProgress(page);
+  await openLifts(page);
 
   const jerk = page.getByRole("group", { name: "Gators split jerk" });
   await expect(jerk.getByRole("heading")).toHaveText("Split jerk · 1RM");
@@ -183,7 +191,7 @@ test("a best carried down from fewer reps is marked apart from one lifted", asyn
     { athlete: "hippos", day: "2026-04-06", lifts: [{ name: "Back squat", kg: kg(205), sets: 1, reps: 1 }] },
   ]);
   await page.reload();
-  await openProgress(page);
+  await openLifts(page);
 
   const squat = page.getByRole("group", { name: "Hippos back squat" });
   const best = squat.locator('[data-progress-mark="best"]');
@@ -202,7 +210,7 @@ test("a best carried down from fewer reps is marked apart from one lifted", asyn
     { athlete: "hippos", day: "2026-05-04", lifts: [{ name: "Back squat", kg: kg(200), sets: 2, reps: 2 }] },
   ]);
   await page.reload();
-  await openProgress(page);
+  await openLifts(page);
   await expect(squat.getByRole("term")).toHaveText(["Start", "Latest", "Best", "Target"]);
   await expect(squat.getByRole("definition")).toContainText(["200 lb", "200 lb × 2"]);
   await expect(best).not.toHaveAttribute("data-estimated");
@@ -219,10 +227,12 @@ test("a filled-in Progress tab is usable without sight, in both themes", async (
     { athlete: "hippos", day: "2026-04-06", lifts: [{ name: "Back squat", kg: kg(95), sets: 5, reps: 5 }] },
   ]);
   await page.reload();
-  await openProgress(page);
+  await openLifts(page);
   await expect(page.getByRole("group", { name: "Gators deadlift" })).toContainText("2 sessions");
   for (const theme of ["Light", "Dark"]) {
     await chooseTheme(page, theme as "Light" | "Dark");
+    // Progress opens on Race day again after Setup.
+    await chooseLifts(page);
     // Let colour transitions land before contrast is read.
     await page.waitForTimeout(500);
     const { violations } = await new AxeBuilder({ page })
@@ -262,7 +272,7 @@ test("a target set in Setup is what Progress measures against", async ({ page })
   expect(stored.hippos.pushPress).toBe(kg(95));
   expect(stored.gators.splitJerk).toBeCloseTo(175 / 2.20462262, 6);
 
-  await openProgress(page);
+  await openLifts(page);
   const deadlift = page.getByRole("group", { name: "Hippos deadlift" });
   await expect(deadlift.getByRole("definition")).toContainText(["135 lb", "185 lb", "50 lb to go"]);
   await expect(deadlift).not.toContainText("kg");
@@ -283,7 +293,7 @@ test("a target set in Setup is what Progress measures against", async ({ page })
   ).toBe("kg");
 
   // And every other screen follows it.
-  await openProgress(page);
+  await openLifts(page);
   await expect(deadlift.getByRole("definition")).toContainText(["61.2 kg", "83.9 kg", "22.7 kg to go"]);
   await expect(deadlift).not.toContainText("lb");
 });
@@ -310,7 +320,7 @@ test("a start older than the loaded slice is in the figures without loading it",
     }
   });
   await page.reload();
-  await openProgress(page);
+  await openLifts(page);
 
   // Main lifts come from the server over the whole journal, so no banner there.
   await expect(page.getByText(/Using the latest/)).toHaveCount(0);
@@ -334,7 +344,7 @@ test("a lift's figure is the rep max its sets show, never carried up, beside the
     { athlete: "gators", day: today, lifts: [{ name: "Deadlift", kg: kg(225), sets: 3, reps: 5 }] },
   ]);
   await page.reload();
-  await openProgress(page);
+  await openLifts(page);
   const deadlift = page.getByRole("group", { name: "Gators deadlift" });
   // Five at 225 is a 225 lb 3RM, not the 239 lb a formula would carry it up to.
   await expect(deadlift.getByRole("definition")).toContainText(["225 lb", "225 lb × 5"]);
@@ -348,7 +358,7 @@ test("a lift's figure is the rep max its sets show, never carried up, beside the
     { athlete: "gators", day: today, lifts: [{ name: "Back squat", kg: kg(135), sets: 3, reps: 12 }] },
   ]);
   await page.reload();
-  await openProgress(page);
+  await openLifts(page);
   const squat = page.getByRole("group", { name: "Gators back squat" });
   await expect(squat.getByRole("definition")).toContainText(["135 lb", "135 lb × 12"]);
   await expect(squat.getByRole("img", { name: /^Gators back squat weekly volume,.*4,860 lb$/ }))
@@ -404,7 +414,7 @@ test("the hippo and the gator run their bars, with a bagel only through Wednesda
   }, days);
 
   await page.reload();
-  await openProgress(page);
+  await openLifts(page);
 
   const bagels = (name: "hippos" | "gators") =>
     page.locator(`[data-runner='${name}']`).evaluateAll((nodes) =>
@@ -437,7 +447,7 @@ test("the hippo and the gator run their bars, with a bagel only through Wednesda
 
   await page.clock.setFixedTime(thursday);
   await page.reload();
-  await openProgress(page);
+  await openLifts(page);
   await expect(page.locator("[data-runner='hippos']")).not.toHaveCount(0);
   await expect(page.locator("[data-runner='gators']")).not.toHaveCount(0);
   await expect(page.locator("[data-bagel='true']")).toHaveCount(0);
