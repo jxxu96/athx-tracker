@@ -38,7 +38,11 @@ test("Log search filters entries and reaches workouts beyond the recent slice", 
   const search = page.getByRole("searchbox", { name: "Search log" });
   await search.fill("  ACAI  ");
   await expect(page.getByText("Açaí bowl", { exact: true })).toBeVisible();
-  await expect(page.getByText(/No connection/)).toBeVisible();
+  // The notice covers the clear button at this width, and stays for as long as
+  // the pointer rests on it, which a later click could leave it doing.
+  const notice = page.getByText(/No connection/);
+  await notice.click();
+  await expect(notice).toHaveCount(0);
   await search.fill("hippos DEADLIFT offset handle");
   await expect(page.getByText("No matches in entries on this device.")).toBeVisible();
 
