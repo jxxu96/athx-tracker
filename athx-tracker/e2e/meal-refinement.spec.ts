@@ -181,6 +181,8 @@ test("a saved meal reopens with its figures as the estimate to reply to", async 
   await page.goto("/login");
   await page.getByLabel("Passphrase").fill(PASSPHRASE);
   await page.getByRole("button", { name: "Open journal" }).click();
+  // Signed in before the meal is posted, or the server turns it away.
+  await expect(page.getByRole("button", { name: "Session", exact: true })).toBeVisible();
   const id = await page.evaluate(async () => {
     const today = new Intl.DateTimeFormat("en-CA", {
       year: "numeric", month: "2-digit", day: "2-digit",
@@ -190,9 +192,10 @@ test("a saved meal reopens with its figures as the estimate to reply to", async 
       name: "Saved chicken rice", meal: "Dinner", source: "manual", assumptions: "",
       macros: { calories: 600, protein: 40, carbs: 65, fat: 20 },
     };
-    await fetch("/api/records", {
+    const response = await fetch("/api/records", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(meal),
     });
+    if (!response.ok) throw new Error(await response.text());
     return meal.id;
   });
   await page.reload();
