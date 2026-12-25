@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Sparkles, X } from "lucide-react";
 import { WorkoutDictation } from "@/components/workout/workout-dictation";
 import { DEFAULT_SETS, LIFTS, defaultReps } from "@/lib/exercises";
 import { lastLift, type LastLift } from "@/lib/last-lift";
 import type { AlignedDraft } from "@/lib/lift-stations";
 import { alignWorkoutDraft } from "@/lib/movement-match";
-import { draftBodyweights, workoutDraftSchema, type WorkoutDraft } from "@/lib/workout-draft";
+import { draftBodyweights, workoutDraftSchema, workoutFillSchema, type WorkoutDraft, type WorkoutFill } from "@/lib/workout-draft";
 import {
   burnBasis, burnRequest, isBurnBasis, redoneBurnNotice, redoStaleBurns, type BurnAnswer, type RedoneBurns,
 } from "@/lib/workout-burn";
@@ -20,6 +20,7 @@ import { useCommandShortcut, useKeyboardShortcuts } from "@/hooks/use-keyboard-s
 import { addDays, api, formatDay, message, newId } from "@/lib/client";
 import { bothOf, isText, oneOf, textOf, type Draft } from "@/lib/drafts";
 import { useFormDraft } from "@/hooks/use-form-draft";
+import { useWorkoutFill } from "@/hooks/use-workout-fill";
 import { SetupLink } from "@/components/setup-link";
 import { setupField } from "@/lib/setup-link";
 import {
@@ -298,147 +299,108 @@ export function WorkoutForm({
   const [saving, setSaving] = useState(false);
   const [redoingBurn, setRedoingBurn] = useState(false);
   const [description, setDescription] = useState(textOf(from?.description, ""));
-  const [drafting, setDrafting] = useState(false);
+  const [pendingFill, setPendingFill] = useState(() => workoutFillSchema.safeParse(from?.pendingFill).data ?? null);
+  const drafting = pendingFill !== null;
   const [listening, setListening] = useState(false);
-  const [draftError, setDraftError] = useState("");
+  const [draftError, setDraftError] = useState(textOf(from?.draftError, ""));
   const [draftNotice, setDraftNotice] = useState(textOf(from?.draftNotice, ""));
-  // Everything typed, kept on this phone as it changes. Busy and error states
-  // are the moment's, not the session's, so they stay out.
-  const { dirty, finish } = useFormDraft({
+  const snapshot = {
+    unit, day, time, title, category, customCategory, recordSide, recordContext,
+    stations, entries, elapsed, kcal, aiBurn, lifts, capHit, goal, notes, draftIds, description, draftNotice,
+    pendingFill, draftError,
+  };
+  const { dirty, finish, keepSnapshot } = useFormDraft({
     kind: "session",
     draftId,
     draft: resumed,
     editing: editing ?? null,
     who: editing ? recordSide : sides.length > 1 ? "both" : sides[0],
-    snapshot: JSON.stringify({
-      unit, day, time, title, category, customCategory, recordSide, recordContext,
-      stations, entries, elapsed, kcal, aiBurn, lifts, capHit, goal, notes, draftIds, description, draftNotice,
-    }),
+    snapshot: JSON.stringify(snapshot),
     summary: title.trim() || "Untitled session",
     detail: category === "Other" && customCategory.trim() ? customCategory.trim() : category,
   });
-  const draftRequest = useRef<AbortController | null>(null);
-  const columnKey = columns.join(",");
-  // A response for the old athlete selection must never fill the new one.
-  useEffect(() => () => { draftRequest.current?.abort(); }, [columnKey]);
 
-  const canFill = grokReady && !drafting && !listening && !saving && description.trim().length >= 3;
-  // The same chord as Estimate macros on the Meal tab: ⌘E or Alt+E.
-  useCommandShortcut(active && canFill && shortcutsEnabled, "e", () => void fillWorkout());
-  // ⌘S or Alt+S is Save session, through the form like the button. While AI
-  // fills it or it saves, the chord does nothing and the browser's stays shut.
-  const form = useRef<HTMLFormElement>(null);
-  const canSave = !drafting && !listening && !saving;
-  useCommandShortcut(active && shortcutsEnabled, "s", () => {
-    if (canSave) form.current?.requestSubmit();
-  });
-
-  async function fillWorkout() {
-    setDraftError("");
-    setDraftNotice("");
-    setDrafting(true);
-    const controller = new AbortController();
-    draftRequest.current = controller;
-    try {
-      const result = await api<{ draft: WorkoutDraft; provider?: string }>("/api/workout-draft", {
-        method: "POST", signal: controller.signal,
-        body: JSON.stringify({
-          description: description.trim(), athletes: columns, weightUnit: unit,
-          bodyweightKg: draftBodyweights(bodyweights, columns, day),
-        }),
-      });
-      if (controller.signal.aborted) return;
-      const draft = alignWorkoutDraft(workoutDraftSchema.parse(result.draft));
-      const string = (value: number | null) => value === null ? "" : String(value);
-      const time = (value: number | null) => value === null || value === 0 ? "" : formatTime(value);
-      const load = (value: number | null) => value === null ? "" : displayLoad(value, unit);
-      // A matched ATHX station is the circuit's own row, including the standard
-      // load when the description never named one. One described as a lift is
-      // work of its own, not the circuit's.
-      const asCircuit = (station: AlignedDraft["stations"][number]) => {
-        if (station.fromLift) return false;
-        const circuit = METCON.find((item) => item.name === station.name);
-        return Boolean(circuit) && station.block === "metcon" && circuit?.unit === station.unit;
+  function applyWorkoutFill(answer: WorkoutDraft) {
+    const draft = alignWorkoutDraft(answer);
+    const string = (value: number | null) => value === null ? "" : String(value);
+    const time = (value: number | null) => value === null || value === 0 ? "" : formatTime(value);
+    const load = (value: number | null) => value === null ? "" : displayLoad(value, unit);
+    // A matched ATHX station is the circuit's own row, including the standard
+    // load when the description never named one. One described as a lift is
+    // work of its own, not the circuit's.
+    const asCircuit = (station: AlignedDraft["stations"][number]) => {
+      if (station.fromLift) return false;
+      const circuit = METCON.find((item) => item.name === station.name);
+      return Boolean(circuit) && station.block === "metcon" && circuit?.unit === station.unit;
+    };
+    const nextStations: Station[] = draft.stations.map(station => {
+      const fixed = asCircuit(station);
+      return {
+        ...(fixed ? { name: station.name, custom: "" } : toChoice(station.name, listedFor(station.block))),
+        // Only the circuit's stations keep a target; any other is what was done.
+        unit: station.unit, target: fixed ? String(station.target) : "", block: station.block, fixed,
       };
-      const nextStations: Station[] = draft.stations.map(station => {
-        const fixed = asCircuit(station);
-        return {
-          ...(fixed ? { name: station.name, custom: "" } : toChoice(station.name, listedFor(station.block))),
-          // Only the circuit's stations keep a target; any other is what was done.
-          unit: station.unit, target: fixed ? String(station.target) : "", block: station.block, fixed,
-        };
-      });
-      const nextEntries = (side: Side): Entry[] => draft.stations.map(station => {
-        if (!columns.includes(side)) return blankEntry();
-        const circuit = asCircuit(station) ? METCON.find((item) => item.name === station.name) : undefined;
-        const prescribed = circuit?.kg?.[side];
-        return {
-          completed: string(station[side].completed), time: time(station[side].seconds),
-          load: prescribed !== undefined && station[side].kg === null ? standardLoad(prescribed, unit) : load(station[side].kg),
-          ...(prescribed !== undefined && station[side].kg === null
-            ? { prefilled: true }
-            : { savedKg: station[side].kg ?? undefined }),
-        };
-      });
-      const nextLiftSide = (side: Side, lift: WorkoutDraft["lifts"][number]): LiftSide => {
-        if (!columns.includes(side)) return blankLiftSide();
-        const { detail = [], ...whole } = lift[side];
-        // Sets that differed open a row each, and so does a failed one, since only a row has
-        // the failed box. Sets that were all the same and all made are the one line.
-        const same = detail.every(set => set.kg === detail[0].kg && set.reps === detail[0].reps && !set.failed);
-        if (!same) return {
-          kg: "", sets: "", reps: "", advanced: true,
-          detail: detail.map(set => ({
-            kg: load(set.kg), reps: string(set.reps), savedKg: set.kg ?? undefined,
-            ...(set.failed ? { failed: true } : {}),
-          })),
-        };
-        const line = detail.length ? { kg: detail[0].kg, sets: detail.length, reps: detail[0].reps } : whole;
-        return {
-          kg: load(line.kg), sets: string(line.sets), reps: string(line.reps),
-          savedKg: line.kg ?? undefined,
-          advanced: false,
-          detail: [],
-        };
+    });
+    const nextEntries = (side: Side): Entry[] => draft.stations.map(station => {
+      if (!columns.includes(side)) return blankEntry();
+      const circuit = asCircuit(station) ? METCON.find((item) => item.name === station.name) : undefined;
+      const prescribed = circuit?.kg?.[side];
+      return {
+        completed: string(station[side].completed), time: time(station[side].seconds),
+        load: prescribed !== undefined && station[side].kg === null ? standardLoad(prescribed, unit) : load(station[side].kg),
+        ...(prescribed !== undefined && station[side].kg === null
+          ? { prefilled: true }
+          : { savedKg: station[side].kg ?? undefined }),
       };
-      // The Endurance panel labels its boxes as a run. Other endurance activities
-      // use Mixed so their names and units remain visible and editable.
-      setAside.current = {};
-      presetPut.current = NOTHING_PUT;
-      setCategory(draft.category === "Endurance" && draft.stations.some(s => s.name !== "Run" || !isDistanceUnit(s.unit))
-        ? "Mixed" : draft.category);
-      setTitle(draft.title);
-      setCustomCategory(draft.customCategory);
-      setStations(nextStations);
-      setEntries({ hippos: nextEntries("hippos"), gators: nextEntries("gators") });
-      setLifts(draft.lifts.length ? draft.lifts.map(lift => ({
-        ...liftChoice(lift.name), hippos: nextLiftSide("hippos", lift), gators: nextLiftSide("gators", lift),
-      })) : [blankLift()]);
-      setElapsed({
-        hippos: columns.includes("hippos") ? time(draft.elapsed.hippos) : "",
-        gators: columns.includes("gators") ? time(draft.elapsed.gators) : "",
-      });
-      setNotes([draft.notes, draft.assumptions].filter(Boolean).join("\n\n").slice(0, 2000));
-      // An estimator from before burns sends none, and the MET estimate stands.
-      const burned = (side: Side) => columns.includes(side) ? string(draft.burn?.[side] ?? null) : "";
-      setKcal({ hippos: burned("hippos"), gators: burned("gators") });
-      setAiBurn({ hippos: burned("hippos") ? "" : null, gators: burned("gators") ? "" : null });
-      setGoal("");
-      setCapHit({ hippos: false, gators: false });
-      setInvalidSide(null);
-      setError("");
-      setDraftNotice(`Workout filled. Review the fields below before saving.${draft.assumptions ? ` ${draft.assumptions}` : ""}`);
-      onEstimateComplete?.();
-    } catch (problem) {
-      const error = controller.signal.aborted
-        ? "The athlete selection changed. Fill the workout again for the selected athletes."
-        : message(problem);
-      setDraftError(error);
-      onEstimateComplete?.(error);
-    } finally {
-      setDrafting(false);
-      draftRequest.current = null;
-    }
+    });
+    const nextLiftSide = (side: Side, lift: WorkoutDraft["lifts"][number]): LiftSide => {
+      if (!columns.includes(side)) return blankLiftSide();
+      const { detail = [], ...whole } = lift[side];
+      // Sets that differed open a row each, and so does a failed one, since only a row has
+      // the failed box. Sets that were all the same and all made are the one line.
+      const same = detail.every(set => set.kg === detail[0].kg && set.reps === detail[0].reps && !set.failed);
+      if (!same) return {
+        kg: "", sets: "", reps: "", advanced: true,
+        detail: detail.map(set => ({
+          kg: load(set.kg), reps: string(set.reps), savedKg: set.kg ?? undefined,
+          ...(set.failed ? { failed: true } : {}),
+        })),
+      };
+      const line = detail.length ? { kg: detail[0].kg, sets: detail.length, reps: detail[0].reps } : whole;
+      return {
+        kg: load(line.kg), sets: string(line.sets), reps: string(line.reps),
+        savedKg: line.kg ?? undefined,
+        advanced: false,
+        detail: [],
+      };
+    };
+    // The Endurance panel labels its boxes as a run. Other endurance activities
+    // use Mixed so their names and units remain visible and editable.
+    setAside.current = {};
+    presetPut.current = NOTHING_PUT;
+    setCategory(draft.category === "Endurance" && draft.stations.some(s => s.name !== "Run" || !isDistanceUnit(s.unit))
+      ? "Mixed" : draft.category);
+    setTitle(draft.title);
+    setCustomCategory(draft.customCategory);
+    setStations(nextStations);
+    setEntries({ hippos: nextEntries("hippos"), gators: nextEntries("gators") });
+    setLifts(draft.lifts.length ? draft.lifts.map(lift => ({
+      ...liftChoice(lift.name), hippos: nextLiftSide("hippos", lift), gators: nextLiftSide("gators", lift),
+    })) : [blankLift()]);
+    setElapsed({
+      hippos: columns.includes("hippos") ? time(draft.elapsed.hippos) : "",
+      gators: columns.includes("gators") ? time(draft.elapsed.gators) : "",
+    });
+    setNotes([draft.notes, draft.assumptions].filter(Boolean).join("\n\n").slice(0, 2000));
+    // An estimator from before burns sends none, and the MET estimate stands.
+    const burned = (side: Side) => columns.includes(side) ? string(draft.burn?.[side] ?? null) : "";
+    setKcal({ hippos: burned("hippos"), gators: burned("gators") });
+    setAiBurn({ hippos: burned("hippos") ? "" : null, gators: burned("gators") ? "" : null });
+    setGoal("");
+    setCapHit({ hippos: false, gators: false });
+    setInvalidSide(null);
+    setError("");
+    setDraftNotice(`Workout filled. Review the fields below before saving.${draft.assumptions ? ` ${draft.assumptions}` : ""}`);
   }
   const [detailsOpen, setDetailsOpen] = useState(false);
   // Each type's stations as they were when another type was tapped.
@@ -1134,6 +1096,46 @@ export function WorkoutForm({
     });
   }
 
+  const submitFill = useWorkoutFill(pendingFill, columns.join(","), (result) => {
+    try {
+      if ("error" in result) throw new Error(result.error);
+      applyWorkoutFill(workoutDraftSchema.parse(result.draft));
+      onEstimateComplete?.();
+    } catch (problem) {
+      const error = message(problem);
+      setDraftError(error);
+      onEstimateComplete?.(error);
+    } finally {
+      setPendingFill(null);
+    }
+  });
+
+  function fillWorkout() {
+    const job: WorkoutFill = {
+      jobId: newId(),
+      description: description.trim(),
+      athletes: [...columns],
+      weightUnit: unit,
+      bodyweightKg: draftBodyweights(bodyweights, columns, day),
+    };
+    keepSnapshot(JSON.stringify({ ...snapshot, pendingFill: job, draftError: "", draftNotice: "" }));
+    setDraftError("");
+    setDraftNotice("");
+    setPendingFill(job);
+    submitFill(job);
+  }
+
+  const canFill = grokReady && !drafting && !listening && !saving && description.trim().length >= 3;
+  // The same chord as Estimate macros on the Meal tab: ⌘E or Alt+E.
+  useCommandShortcut(active && canFill && shortcutsEnabled, "e", fillWorkout);
+  // ⌘S or Alt+S is Save session, through the form like the button. While AI
+  // fills it or it saves, the chord does nothing and the browser's stays shut.
+  const form = useRef<HTMLFormElement>(null);
+  const canSave = !drafting && !listening && !saving;
+  useCommandShortcut(active && shortcutsEnabled, "s", () => {
+    if (canSave) form.current?.requestSubmit();
+  });
+
   return (
     <form ref={form} onSubmit={submit} className="space-y-4 pb-4">
       {editing ? (
@@ -1194,7 +1196,7 @@ export function WorkoutForm({
           onChange={event => setDescription(event.target.value)} />
         <div className="flex items-start gap-2">
           <Button type="button" className="h-11 flex-1" disabled={!canFill}
-            onClick={() => void fillWorkout()}>
+            onClick={fillWorkout}>
             <Sparkles /> {drafting ? "Filling workout…" : "Fill workout with AI"}
           </Button>
           <WorkoutDictation active={active} value={description} onChange={setDescription} disabled={drafting || saving}
@@ -1205,7 +1207,7 @@ export function WorkoutForm({
             <SetupLink field={setupField.estimator}>Connect the estimator in Setup</SetupLink> to fill workouts with AI.
           </p>
         ) : null}
-        {drafting ? <p role="status" className="text-xs text-muted-foreground">AI is reading your workout. This can take about a minute.</p> : null}
+        {drafting ? <p role="status" className="text-xs text-muted-foreground">AI is filling your saved draft. You can leave and come back to it.</p> : null}
         {draftNotice ? <p role="status" className="text-xs text-muted-foreground">{draftNotice}</p> : null}
         {draftError ? <p role="alert" className="text-sm text-destructive">{draftError}</p> : null}
       </Panel>

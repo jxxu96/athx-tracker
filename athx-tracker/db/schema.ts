@@ -45,3 +45,12 @@ export const queuedPhotos = sqliteTable("queued_photos", {
   /** Milliseconds since the epoch, for clearing out a set no meal took. */
   createdAt: integer("created_at").notNull(),
 });
+
+/** AI results are attached to a browser draft by ID, separate from saved sessions. */
+export const workoutFills = sqliteTable("workout_fills", {
+  id: text("id").primaryKey(),
+  input: text("input"),
+  result: text("result"),
+  leasedUntil: integer("leased_until").notNull().default(0),
+  limitBucket: text("limit_bucket"),
+});

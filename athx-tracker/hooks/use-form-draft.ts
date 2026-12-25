@@ -45,6 +45,23 @@ export function useFormDraft({
   const touched = useRef(false);
   const finished = useRef(false);
 
+  // A background action can save its ID before sending any request.
+  const keepSnapshot = useCallback((next: string) => {
+    if (finished.current) return;
+    changeDrafts((book) =>
+      keepDraft(book, {
+        id: draftId,
+        kind,
+        editing,
+        who,
+        summary,
+        detail,
+        updatedAt: Date.now(),
+        state: JSON.parse(next) as Record<string, unknown>,
+      }, shown),
+    );
+  }, [detail, draftId, editing, kind, shown, summary, who]);
+
   useEffect(() => {
     if (finished.current) return;
     if (snapshot !== opened) touched.current = true;
@@ -57,19 +74,8 @@ export function useFormDraft({
       changeDrafts((book) => dropDraft(book, draftId));
       return;
     }
-    changeDrafts((book) =>
-      keepDraft(book, {
-        id: draftId,
-        kind,
-        editing,
-        who,
-        summary,
-        detail,
-        updatedAt: Date.now(),
-        state: JSON.parse(snapshot) as Record<string, unknown>,
-      }, shown),
-    );
-  }, [detail, draft, draftId, editing, kind, opened, shown, snapshot, summary, who]);
+    keepSnapshot(snapshot);
+  }, [draft, draftId, editing, keepSnapshot, opened, shown, snapshot, who]);
 
   const finish = useCallback(
     (discard: boolean) => {
@@ -79,5 +85,5 @@ export function useFormDraft({
     [draftId],
   );
 
-  return { dirty: snapshot !== opened, finish };
+  return { dirty: snapshot !== opened, finish, keepSnapshot };
 }
