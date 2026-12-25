@@ -38,7 +38,10 @@ test("Log search filters entries and reaches workouts beyond the recent slice", 
   const search = page.getByRole("searchbox", { name: "Search log" });
   await search.fill("  ACAI  ");
   await expect(page.getByText("Açaí bowl", { exact: true })).toBeVisible();
-  await expect(page.getByText(/No connection/)).toBeVisible();
+  // The popup lies over the search row on a phone, so it is tapped away first.
+  const noConnection = page.getByText(/No connection/);
+  await noConnection.click();
+  await expect(noConnection).toHaveCount(0);
   await search.fill("hippos DEADLIFT offset handle");
   await expect(page.getByText("No matches in entries on this device.")).toBeVisible();
 
